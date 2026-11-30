@@ -1,7 +1,7 @@
 <h2 align="center">Hi, I'm Ryan <img src="/img/wave.gif?raw=true" width="28px"></h2>
 
 <p align="center">
-	Full stack developer based in Melbourne, Australia · building web apps, desktop tools and systems software
+	Full stack developer based in Melbourne, Australia · Building web apps, desktop tools and systems software
 </p>
 
 <p align="center">
