@@ -1,0 +1,172 @@
+// Turns a planned route into an animated SVG (CSS keyframes, no scripts).
+//
+// How the animation is built:
+// - The head's route is stored once, as one set of keyframes. Segment k uses
+//   the same keyframes delayed by k steps, so it is always where the head was
+//   k steps ago. That is exactly how a snake's body moves, and the file stays
+//   small however long the snake gets.
+// - Each segment sits in a wrapper that switches it on once the snake is long
+//   enough to have it, and off when the snake dies.
+// - A dead snake is drawn as a separate, still copy that blinks, then vanishes.
+
+export const PALETTES = {
+  light: {
+    border: "#1b1f230a",
+    snake: "purple",
+    empty: "#ebedf0",
+    levels: ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"],
+  },
+  dark: {
+    border: "#1b1f230a",
+    snake: "purple",
+    empty: "#161b22",
+    levels: ["#161b22", "#01311f", "#034525", "#0f6d31", "#00c647"],
+  },
+};
+
+const PITCH = 16; // distance between cell origins
+const CELL = 12; // cell size
+
+const segmentSize = (k) => 6.5 + 7.9 * 0.8 ** k; // head 14.4, shrinking toward the tail
+const n = (v) => +v.toFixed(2);
+
+export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = {}) {
+  const { path, eats, lives, deaths, initialLength } = plan;
+  const W = grid.length;
+  const lastStep = path.length - 1;
+  const totalSteps = path.length + endHold;
+  const duration = totalSteps * stepMs;
+  const pct = (step) => `${n((Math.max(0, Math.min(step, totalSteps)) / totalSteps) * 100)}%`;
+
+  const css = [];
+  const body = [];
+
+  css.push(
+    `:root{--cb:${palette.border};--cs:${palette.snake};--ce:${palette.empty};` +
+      palette.levels.map((c, i) => `--c${i}:${c}`).join(";") +
+      "}",
+    `.c{shape-rendering:geometricPrecision;fill:var(--ce);stroke-width:1px;stroke:var(--cb);width:${CELL}px;height:${CELL}px;animation:none ${duration}ms step-end infinite}`,
+    `.s{shape-rendering:geometricPrecision;fill:var(--cs);animation:head ${duration}ms linear infinite}`,
+    `.v,.d{opacity:0;animation:none ${duration}ms step-end infinite}`,
+    `.d{fill:var(--cs);shape-rendering:geometricPrecision}`,
+    `.u{transform-origin:0 0;transform:scale(0,1);animation:none ${duration}ms step-end infinite}`,
+  );
+
+  // --- Grid cells: coloured until eaten, then empty. ---
+  const eatenAt = new Map(eats.map((e) => [`${e.x},${e.y}`, e.step]));
+  let cellId = 0;
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < 7; y++) {
+      const level = grid[x][y];
+      if (level === null) continue;
+      const attrs = `x="${x * PITCH + 2}" y="${y * PITCH + 2}" rx="2" ry="2"`;
+      const step = eatenAt.get(`${x},${y}`);
+      if (!level || step === undefined) {
+        body.push(`<rect class="c" ${attrs}/>`);
+        continue;
+      }
+      const id = `c${(cellId++).toString(36)}`;
+      css.push(
+        `@keyframes ${id}{0%{fill:var(--c${level})}${pct(step)},100%{fill:var(--ce)}}`,
+        `.${id}{fill:var(--c${level});animation-name:${id}}`,
+      );
+      body.push(`<rect class="c ${id}" ${attrs}/>`);
+    }
+  }
+
+  // --- Progress bar: one strip per level, filling up as its cells are eaten. ---
+  const barY = 7 * PITCH + 32;
+  const barWidth = W * PITCH;
+  const counts = [0, 0, 0, 0, 0];
+  for (const e of eats) counts[e.level]++;
+  let offset = 0;
+  for (let level = 1; level <= 4; level++) {
+    if (!counts[level]) continue;
+    const width = (counts[level] / eats.length) * barWidth;
+    const frames = ["0%{transform:scale(0,1)}"];
+    let eaten = 0;
+    for (const e of eats) {
+      if (e.level !== level) continue;
+      eaten++;
+      frames.push(`${pct(e.step)}{transform:scale(${n(eaten / counts[level])},1)}`);
+    }
+    frames.push("100%{transform:scale(1,1)}");
+    const id = `u${level}`;
+    css.push(
+      `@keyframes ${id}{${frames.join("")}}`,
+      `.${id}{fill:var(--c${level});animation-name:${id};transform-origin:${n(offset)}px 0}`,
+    );
+    body.push(`<rect class="u ${id}" x="${n(offset)}" y="${barY}" width="${n(width)}" height="${CELL}"/>`);
+    offset += width;
+  }
+
+  // --- Head route: keyframes only where the movement changes. ---
+  const headFrames = [];
+  const at = (i) => `translate(${path[i].x * PITCH}px,${path[i].y * PITCH}px)`;
+  for (let i = 0; i <= lastStep; i++) {
+    const prev = path[i - 1];
+    const cur = path[i];
+    const next = path[i + 1];
+    const straight =
+      prev && next && cur.x - prev.x === next.x - cur.x && cur.y - prev.y === next.y - cur.y;
+    if (!straight) headFrames.push(`${pct(i)}{transform:${at(i)}}`);
+  }
+  headFrames.push(`100%{transform:${at(lastStep)}}`);
+  css.push(`@keyframes head{${headFrames.join("")}}`);
+
+  // --- When each segment exists. ---
+  // In each life the snake starts at initialLength and grows by one per eat.
+  // Segment k first shows k steps into the life (it starts off-screen), or once
+  // the snake has grown long enough, and disappears when the life ends.
+  const visible = []; // visible[k] = list of [fromStep, toStep]
+  for (const life of lives) {
+    const lifeEats = eats.filter((e) => e.step >= life.start && e.step <= life.end);
+    const maxLength = initialLength + lifeEats.length;
+    for (let k = 0; k < maxLength; k++) {
+      const from =
+        k < initialLength ? life.start + k : lifeEats[k - initialLength].step;
+      (visible[k] ??= []).push([from, life.end + 1]);
+    }
+  }
+  const segments = [];
+  visible.forEach((ranges, k) => {
+    const frames = ["0%{opacity:0}"];
+    for (const [from, to] of ranges) frames.push(`${pct(from)}{opacity:1}`, `${pct(to)}{opacity:0}`);
+    frames.push("100%{opacity:0}");
+    css.push(`@keyframes v${k}{${frames.join("")}}`, `.v${k}{animation-name:v${k}}`);
+    const size = segmentSize(k);
+    const o = n((PITCH - size) / 2);
+    segments.push(
+      `<g class="v v${k}"><rect class="s" style="animation-delay:${k * stepMs}ms" x="${o}" y="${o}" width="${n(size)}" height="${n(size)}" rx="${n(size / 3.2)}"/></g>`,
+    );
+  });
+
+  // --- Still copies of the snake: blinking where it died, and resting at the end. ---
+  const still = (id, cells, frames) => {
+    css.push(`@keyframes ${id}{${frames.join("")}}`, `.${id}{animation-name:${id}}`);
+    const rects = cells.map((p, k) => {
+      const size = segmentSize(k);
+      const o = (PITCH - size) / 2;
+      return `<rect x="${n(p.x * PITCH + o)}" y="${n(p.y * PITCH + o)}" width="${n(size)}" height="${n(size)}" rx="${n(size / 3.2)}"/>`;
+    });
+    // Head last, so it is drawn on top of the body it crashed into.
+    body.push(`<g class="d ${id}">${rects.reverse().join("")}</g>`);
+  };
+  deaths.forEach((death, i) => {
+    const frames = ["0%{opacity:0}"];
+    const respawn = lives[i + 1].start;
+    for (let s = death.step; s < respawn; s += 2) frames.push(`${pct(s)}{opacity:1}`, `${pct(s + 1)}{opacity:0.25}`);
+    frames.push(`${pct(respawn)}{opacity:0}`, "100%{opacity:0}");
+    still(`d${i}`, death.body, frames);
+  });
+  still("dz", plan.finalBody, ["0%{opacity:0}", `${pct(lastStep + 1)}{opacity:1}`, "100%{opacity:1}"]);
+
+  const width = W * PITCH + 2 * PITCH;
+  return (
+    `<svg viewBox="-16 -32 ${width} 192" width="${width}" height="192" xmlns="http://www.w3.org/2000/svg">` +
+    `<style>${css.join("")}</style>` +
+    body.join("") +
+    segments.reverse().join("") + // head drawn last, on top
+    `</svg>`
+  );
+}
