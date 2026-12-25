@@ -95,7 +95,15 @@ Hiring for a software engineering, systems, data or DevOps role? I'm based in Me
 </p>
 
 <picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
+  <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
+</picture>
+
+<!--
+<picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake.svg">
   <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake.svg">
 </picture>
+//-->
