@@ -568,6 +568,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       let dir = { x: 1, y: 0 };
       const turns = [];
       let food = null;
+      let eaten = null; // the pellet just eaten, still drawn until the head has glided onto it
       let since = 0; // seconds into the current step
       const stepTime = () => Math.max(0.07, 0.14 - play.score * 0.002);
 
@@ -597,6 +598,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
       // One cell along. False if it hits a wall or itself.
       function step() {
+        eaten = null;
         if (turns.length) dir = turns.shift();
         const head = { x: body[0].x + dir.x, y: body[0].y + dir.y };
         const eating = food.x === head.x && food.y === head.y;
@@ -608,6 +610,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         body = [head, ...(eating ? body : body.slice(0, -1))];
         if (eating) {
           play.score += food.level;
+          eaten = food;
           placeFood();
         }
         return true;
@@ -644,7 +647,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         draw(showPlayer) {
           ctx.clearRect(0, 0, width, height);
           ctx.drawImage(board, 0, 0, width, height);
-          square(ctx, centre(food.x), centre(food.y), CELL, LEVELS[food.level - 1]);
+          for (const f of [food, eaten]) if (f) square(ctx, centre(f.x), centre(f.y), CELL, LEVELS[f.level - 1]);
           if (!showPlayer) return;
           const t = Math.min(1, since / stepTime());
           for (let k = body.length - 1; k >= 0; k--) {
@@ -672,10 +675,11 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       const fishH = FISH.length * PX;
       const fishX = Math.round(width * 0.2);
 
-      const gravity = 1.9 * floor; // px/s²
-      const kick = -Math.sqrt(2 * gravity * 0.13 * floor); // rises about an eighth of the water
-      // The way through: about twice what one kick rises, so it takes timing.
-      const gap = Math.round(Math.min(120, Math.max(84, floor * 0.26)) / PX) * PX;
+      // The same in any size of terminal: a bigger board is more water, not a stronger fish.
+      const gravity = 530; // px/s²
+      const kick = -Math.sqrt(2 * gravity * 36); // one kick rises 36px
+      const sinkMax = 260; // px/s
+      const gap = 30 * PX; // the way through: two and a half kicks high, so it takes timing
       const NET = 16 * PX; // a net's width
       const spacing = Math.max(200, Math.round(width / 3.2));
 
@@ -737,7 +741,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
           trail.push({ x: fishX - 2, y: y + fishH / 2, r: 2, life: 1 }, { x: fishX - 7, y: y + fishH / 2 + 3, r: 1.5, life: 1 });
         },
         update(dt) {
-          vy = Math.min(vy + gravity * dt, 0.9 * floor);
+          vy = Math.min(vy + gravity * dt, sinkMax);
           y += vy * dt;
           if (y < PX * 2) {
             y = PX * 2; // the surface: it bumps its nose, no harm done
