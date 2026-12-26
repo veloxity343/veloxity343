@@ -222,32 +222,40 @@ a.card:hover { transform: rotate(-1deg) translateY(-3px); box-shadow: var(--rais
 }
 .light-minimize { background: var(--mark); }
 .light-maximize { background: #6fbf8a; }
+/* Their symbols, drawn on the button's own 12px grid so they sit dead centre. */
+.light-close { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.75 3.75l4.5 4.5M8.25 3.75l-4.5 4.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.light-minimize { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.light-maximize { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 3v6M3 6h6' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
 /* One that does nothing here can't be clicked: it shows no symbol, and greys out on hover. */
 .light { transition: filter 0.2s var(--ease), opacity 0.2s var(--ease); }
 .light:disabled { cursor: default; }
 .lights:hover .light:disabled { filter: grayscale(1); opacity: 0.45; }
 /* As on a Mac: the symbols show while the pointer is over the group. */
 .light::after {
-  content: attr(data-glyph); position: absolute; inset: 0; display: grid; place-items: center;
-  font: 700 11px/1 var(--font); color: rgb(37 36 34 / 0.75); opacity: 0;
+  content: ""; position: absolute; inset: 0; opacity: 0; background: rgb(37 36 34 / 0.75);
+  -webkit-mask: var(--glyph) center / 100% no-repeat; mask: var(--glyph) center / 100% no-repeat;
 }
 .lights:hover .light:not(:disabled)::after, .light:focus-visible::after { opacity: 1; }
 .light:active:not(:disabled) { filter: brightness(0.85); }
 .light:focus-visible { outline-offset: 1px; }
 
-/* Leaving: close shrinks and fades; minimize drops toward the bottom of the screen;
-   maximize (set in shell.js) grows to the window. */
+/* Leaving: close shrinks and fades. Minimize and maximize go between the portfolio and the
+   full-screen terminal, and the browser morphs the terminal from its spot on one page to its
+   spot on the other, while the rest of the page cross-fades. (Where it can't, the terminal
+   just fades out before the page changes.) */
 .term.closing { animation: term-close 0.24s ease-in forwards; }
 @keyframes term-close { to { opacity: 0; transform: scale(0.9); } }
-.term.minimizing { transform-origin: 50% 100%; animation: term-min 0.52s cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
-@keyframes term-min {
-  45% { transform: translateY(8vh) scale(0.75, 0.55); opacity: 0.9; }
-  to { transform: translateY(60vh) scale(0.08, 0.04); opacity: 0; }
-}
-.term.leaving.growing {
-  position: fixed; z-index: 100; margin: 0; transform: none !important;
-  transition: top 0.4s var(--ease), left 0.4s var(--ease), width 0.4s var(--ease), height 0.4s var(--ease);
-}
+.term.fading { animation: term-fade 0.2s ease-in forwards; }
+@keyframes term-fade { to { opacity: 0; } }
+@view-transition { navigation: auto; }
+.term { view-transition-name: term; }
+.topbar { view-transition-name: topbar; }
+::view-transition-group(term) { animation-duration: 0.42s; animation-timing-function: var(--ease); }
+/* The two pages' terminals differ in size, so rather than cross-fading (two sets of text at
+   different scales), the one being left fades out quickly over the one arriving. */
+::view-transition-old(term) { animation: term-fade 0.15s ease-out both; mix-blend-mode: normal; }
+::view-transition-new(term) { animation: none; mix-blend-mode: normal; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 
 .term-title { flex: 1; min-width: 0; margin: 0; font: 400 0.8rem var(--mono); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; }
 .term-glass {

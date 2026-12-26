@@ -43,7 +43,7 @@ const MARKUP = `
  *  - extra: an element for the title bar's right-hand side (an "open full screen" link).
  *  - links: { portfolio } for `exit` and `portfolio`.
  *  - lights: what the title bar's red, yellow and green buttons do. Each is left out (the button
- *    does nothing) or { href, label } (animate, then go there).
+ *    does nothing) or { href, label } (go there, with an animation).
  */
 export function mountShell(root, { autofocus = false, pageTitle = false, startWhenSeen = false, extra = null, links = {}, lights = {} } = {}) {
   root.innerHTML = MARKUP;
@@ -579,14 +579,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- The red, yellow and green buttons ----------
-// Each button's symbol, name, and the animation it plays before leaving (its class in site.css,
-// and how long it runs).
+// Each button's name, and the animation it plays before leaving (its class in site.css, and how
+// long it runs). Minimize and maximize go between the portfolio and the full-screen terminal:
+// where the browser can, it morphs the terminal from one page's spot to the other's (a view
+// transition, set up in site.css), so those only play their own animation where it can't.
 const LIGHTS = [
-  { kind: "close", glyph: "×", name: "Close", anim: "closing", ms: 240 },
-  { kind: "minimize", glyph: "−", name: "Minimize", anim: "minimizing", ms: 520 },
-  { kind: "maximize", glyph: "+", name: "Maximize", anim: "growing", ms: 420 },
+  { kind: "close", name: "Close", anim: "closing", ms: 240 },
+  { kind: "minimize", name: "Minimize", anim: "fading", ms: 200, morphs: true },
+  { kind: "maximize", name: "Maximize", anim: "fading", ms: 200, morphs: true },
 ];
 const LEAVING = ["leaving", ...LIGHTS.map((l) => l.anim)];
+const morphsBetweenPages = "onpageswap" in window && CSS.supports("view-transition-name: a");
 
 function windowButtons(root, lights) {
   return LIGHTS.map((light) => {
@@ -594,7 +597,6 @@ function windowButtons(root, lights) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = `light light-${light.kind}`;
-    b.dataset.glyph = light.glyph;
     b.setAttribute("aria-label", spec?.label ?? light.name);
     // One with nowhere to go does nothing (and site.css greys it out on hover).
     if (!spec?.href) {
@@ -610,39 +612,19 @@ function windowButtons(root, lights) {
   });
 }
 
-// Plays the button's animation, then goes to `href`.
+// Plays the button's animation (unless the browser will morph the terminal), then goes to `href`.
 async function leave(root, light, href) {
   if (root.classList.contains("leaving")) return;
   root.classList.add("leaving");
-  if (!reducedMotion) {
-    if (light.anim === "growing") pinInPlace(root);
+  if (!reducedMotion && !(light.morphs && morphsBetweenPages)) {
     root.classList.add(light.anim);
-    if (light.anim === "growing") {
-      root.getBoundingClientRect(); // so the size change below animates from where it was
-      Object.assign(root.style, { top: "8px", left: "8px", width: "calc(100vw - 16px)", height: "calc(100dvh - 16px)" });
-    }
     await sleep(light.ms);
   }
   location.href = href;
 }
 
-// Lifts the terminal out of the page at the same spot and size, leaving a gap the same height
-// so nothing below it moves.
-function pinInPlace(root) {
-  const r = root.getBoundingClientRect();
-  const gap = document.createElement("div");
-  gap.className = "term-gap";
-  gap.style.height = `${r.height}px`;
-  root.before(gap);
-  Object.assign(root.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px` });
-}
-
 // Coming back with Back: the browser may restore the page as it was left, mid-animation.
 addEventListener("pageshow", (e) => {
   if (!e.persisted) return;
-  for (const t of document.querySelectorAll(".term.leaving")) {
-    t.classList.remove(...LEAVING);
-    t.removeAttribute("style");
-    if (t.previousElementSibling?.classList.contains("term-gap")) t.previousElementSibling.remove();
-  }
+  for (const t of document.querySelectorAll(".term.leaving")) t.classList.remove(...LEAVING);
 });
