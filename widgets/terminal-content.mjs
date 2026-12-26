@@ -63,16 +63,16 @@ export const projects = [
     about: "Windows taskbar app showing battery levels for controllers, mice, keyboards and headsets. Shipped through 11 releases with CI, CodeQL scanning, verified self-updates and winget distribution.",
   },
   {
-    name: "ft_transcendence",
-    stack: "TypeScript, Node.js, Fastify, Prisma",
-    url: "https://github.com/veloxity343/ft_transcendence",
-    about: "Real-time multiplayer Pong platform (team of 3; I was project manager and backend lead): REST and WebSocket APIs, Google OAuth, JWT, 2FA, matchmaking, tournaments and chat.",
-  },
-  {
     name: "Questodian",
     stack: "Rust, axum, SQLite, React, TypeScript, Tauri",
     url: "https://github.com/questodian/Questodian",
     about: "Offline table manager for 5e tabletop games: DM screen, campaign prep, encounters, maps, character sheets and the SRD rules for both editions. Ported from Python to Rust without breaking existing data; desktop app for Windows, macOS and Linux with signed self-updates, an installable web version, and optional sync through the user's own Google Drive. 180+ automated tests in CI.",
+  },
+  {
+    name: "ft_transcendence",
+    stack: "TypeScript, Node.js, Fastify, Prisma",
+    url: "https://github.com/veloxity343/ft_transcendence",
+    about: "Real-time multiplayer Pong platform (team of 3; I was project manager and backend lead): REST and WebSocket APIs, Google OAuth, JWT, 2FA, matchmaking, tournaments and chat.",
   },
   {
     name: "webserv",
