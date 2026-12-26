@@ -6,7 +6,7 @@
 //   ~/about.txt  ~/stack.txt  ~/contact.txt
 //   ~/projects/<project>/README.md
 //   ~/projects/42-curriculum/<project>/README.md
-//   ~/.dive  ~/.snake   (hidden: `ls -a` shows them)
+//   ~/.dive  ~/.snake   (hidden games: `ls -a` shows them)
 
 import * as content from "./content.js";
 
@@ -141,7 +141,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         "about.txt": file(showAbout),
         "stack.txt": file(() => printSession(fromSession("stack"))),
         "contact.txt": file(showContact),
-        ".dive": file(dive),
+        ".dive": file(() => print("It's a game. Run it: ", { text: "dive", run: "dive" })),
         ".snake": file(() => print("It's a game. Run it: ", { text: "snake", run: "snake" })),
         projects: dir({
           ...Object.fromEntries(projects.map((p) => [p.name, projectDir(p)])),
@@ -260,7 +260,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     vim: () => print("You're already in the best editor: this one. (Type ", { text: "help", run: "help" }, " for commands.)"),
     hello: () => print("Hi! 👋 Try ", { text: "whoami", run: "whoami" }, "."),
     dive,
-    snake: playSnake,
+    snake,
   };
   HIDDEN.nano = HIDDEN.emacs = HIDDEN.vim;
   HIDDEN.hi = HIDDEN.hello;
@@ -409,188 +409,390 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     print({ text: "(I rebuilt ping from scratch once: ", cls: "dim" }, { text: "cat ft_ping", run: "cat ~/projects/ft_ping" }, { text: ")", cls: "dim" });
   }
 
-  // ---------- Hidden extras ----------
-  // The dive strip from the README, deploy-generated next to this file.
-  function dive() {
-    const img = document.createElement("img");
-    img.src = new URL("dive.svg", import.meta.url).href;
-    img.alt = "Pixel-art fish swimming over a seabed";
-    img.className = "term-dive";
-    img.addEventListener("load", scrollDown, { once: true });
-    printElement(img);
-    print({ text: "(The same fish swim at the bottom of my GitHub profile.)", cls: "dim" });
-  }
-
-  // Snake, on a board of contribution-graph cells. Arrow keys or WASD (or swipes) steer, q quits.
-  // The game owns the keyboard while it runs; `game` is how the input hands keys over.
+  // ---------- Hidden games ----------
+  // Each game's board fills the terminal, leaving a line above it for the score, one below for
+  // the result, and the prompt. While one runs it owns the keyboard (`game` is how the input
+  // hands keys over); q or Escape quits.
   let game = null;
-  const SNAKE_LEVELS = ["#01311f", "#034525", "#0f6d31", "#00c647"];
 
-  function playSnake() {
-    const PITCH = 14;
-    const CELL = 11;
-    const cols = Math.max(12, Math.min(40, Math.floor((output.clientWidth - 4) / PITCH)));
-    const rows = 10;
+  // Runs a game. `create({ ctx, width, height })` returns its parts:
+  //   hint           what to press to start
+  //   started        whether it has started (it starts itself on the first input)
+  //   score
+  //   input(action)  "up", "down", "left", "right" (keys or swipes), "tap" (Space, click, tap)
+  //   update(dt)     moves it on by dt seconds; false when the player has crashed
+  //   draw(showPlayer)
+  function arcade(name, create) {
+    const style = getComputedStyle(screen);
+    const line = parseFloat(getComputedStyle(output).lineHeight) || 22;
+    const width = Math.floor(output.clientWidth);
+    const height = Math.max(
+      140,
+      // (The screen's top padding goes to the board too, so the score line sits at the very top
+      // and nothing from before peeks out above it.)
+      Math.floor(screen.clientHeight - parseFloat(style.paddingBottom) - 3 * line - MEDIA_PADDING),
+    );
     const canvas = document.createElement("canvas");
     const ratio = window.devicePixelRatio || 1;
-    canvas.width = cols * PITCH * ratio;
-    canvas.height = rows * PITCH * ratio;
-    canvas.style.width = `${cols * PITCH}px`;
-    canvas.style.height = `${rows * PITCH}px`;
-    canvas.className = "term-snake";
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    canvas.className = "term-game";
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Snake game board");
+    canvas.setAttribute("aria-label", `${name} game`);
     const ctx = canvas.getContext("2d");
     ctx.scale(ratio, ratio);
 
-    let best = 0;
-    try { best = Number(localStorage.getItem("snake-best")) || 0; } catch {}
     const status = document.createElement("div");
     output.append(status);
     printElement(canvas);
+    const result = document.createElement("div");
+    output.append(result);
+
+    const key = `${name}-best`;
+    let best = 0;
+    try { best = Number(localStorage.getItem(key)) || 0; } catch {}
+    const play = create({ ctx, width, height });
+    let shown = null;
     const showStatus = (note) => {
+      shown = play.score;
       status.replaceChildren(
-        render({ text: "snake", cls: "bold" }),
-        render({ text: `  score ${score}  best ${best}  `, cls: "key" }),
+        render({ text: name, cls: "bold" }),
+        render({ text: `  score ${play.score}  best ${Math.max(best, play.score)}  `, cls: "key" }),
         render({ text: note, cls: "dim" }),
       );
     };
 
-    const at = (x, y) => y * cols + x;
-    let body = [at(2, 5), at(1, 5), at(0, 5)];
-    let dir = [1, 0];
-    const turns = [];
-    let food = null;
-    let score = 0;
-    let started = false;
-    let dead = false;
-    let flash = true;
-
-    function placeFood() {
-      const taken = new Set(body);
-      const free = [];
-      for (let i = 0; i < cols * rows; i++) if (!taken.has(i)) free.push(i);
-      food = { cell: free[Math.floor(Math.random() * free.length)], level: 1 + Math.floor(Math.random() * 4) };
-    }
-
-    function draw() {
-      ctx.clearRect(0, 0, cols * PITCH, rows * PITCH);
-      const cell = (i, color) => {
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.roundRect((i % cols) * PITCH + 1, Math.floor(i / cols) * PITCH + 1, CELL, CELL, 2);
-        ctx.fill();
-      };
-      for (let i = 0; i < cols * rows; i++) cell(i, "#22201d");
-      if (food) cell(food.cell, SNAKE_LEVELS[food.level - 1]);
-      if (flash) body.forEach((i, k) => cell(i, k === 0 ? "#c37bd4" : "#9c4fb0"));
-    }
-
-    // Queued turns, so two quick key presses between steps both count (but never a U-turn).
-    function steer(dx, dy) {
-      const last = turns.at(-1) ?? dir;
-      if ((dx === -last[0] && dy === -last[1]) || (dx === last[0] && dy === last[1])) return;
-      if (turns.length < 2) turns.push([dx, dy]);
-      if (!started) {
-        started = true;
-        showStatus("q to quit");
-      }
-    }
-
-    const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+    const KEYS = {
+      arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right", " ": "tap",
+    };
     let finished;
     const over = new Promise((r) => (finished = r));
     game = {
       key(e) {
-        const key = e.key.toLowerCase();
-        if (e.key === "Escape" || key === "q" || (e.ctrlKey && key === "c")) end("quit");
+        const k = e.key.toLowerCase();
+        if (k === "escape" || k === "q" || (e.ctrlKey && k === "c")) end("quit");
         else if (e.ctrlKey || e.metaKey || e.altKey) return; // shortcuts still work
-        else if (KEYS[e.key] ?? KEYS[key]) steer(...(KEYS[e.key] ?? KEYS[key]));
+        else if (KEYS[k] && !e.repeat) send(KEYS[k]);
         e.preventDefault(); // nothing gets typed while playing
       },
     };
+    const send = (action) => {
+      const was = play.started;
+      play.input(action);
+      if (play.started && !was) showStatus("q to quit");
+    };
 
-    // Swipes on the board steer too.
+    // A tap or click is "tap" straight away; a swipe is a direction.
     let touch = null;
-    canvas.addEventListener("pointerdown", (e) => (touch = [e.clientX, e.clientY]));
+    canvas.style.touchAction = "none";
+    canvas.addEventListener("pointerdown", (e) => {
+      touch = [e.clientX, e.clientY];
+      send("tap");
+    });
     canvas.addEventListener("pointerup", (e) => {
       if (!touch) return;
       const dx = e.clientX - touch[0];
       const dy = e.clientY - touch[1];
       touch = null;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
-      if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0);
-      else steer(0, Math.sign(dy));
+      send(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
     });
-    canvas.style.touchAction = "none";
 
-    function step() {
-      if (turns.length) dir = turns.shift();
-      const head = body[0];
-      const x = (head % cols) + dir[0];
-      const y = Math.floor(head / cols) + dir[1];
-      const next = at(x, y);
-      const eating = food && next === food.cell;
-      // The tail moves out of the way this step unless the snake grows.
-      const blocking = eating ? body : body.slice(0, -1);
-      if (x < 0 || x >= cols || y < 0 || y >= rows || blocking.includes(next)) return end("crash");
-      body.unshift(next);
-      if (eating) {
-        score += food.level;
-        placeFood();
-        showStatus("q to quit");
-      } else body.pop();
-    }
-
-    let last = 0;
+    let last = null;
     let frame;
+    let ended = false;
     function loop(now) {
-      const interval = Math.max(70, 140 - score * 2);
-      if (started && now - last >= interval) {
-        last = now;
-        step();
-        if (dead) return;
-      }
-      draw();
+      const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (play.started && !play.update(dt)) return end("crash");
+      play.draw(true);
+      if (play.score !== shown) showStatus("q to quit");
       frame = requestAnimationFrame(loop);
     }
 
     async function end(how) {
-      if (dead) return;
-      dead = true;
+      if (ended) return;
+      ended = true;
       cancelAnimationFrame(frame);
       game = null;
+      // Blinks when it dies, like the snake on my profile.
       if (how === "crash" && !reducedMotion) {
-        // Blinks, like the snake on my profile when it dies.
         for (let i = 0; i < 6; i++) {
-          flash = !flash;
-          draw();
+          play.draw(i % 2 === 1);
           await sleep(150);
         }
       }
-      flash = true;
-      draw();
-      const record = score > best;
-      if (record) {
-        best = score;
-        try { localStorage.setItem("snake-best", String(best)); } catch {}
-      }
+      play.draw(true);
+      const record = play.score > best;
       showStatus(how === "quit" ? "quit" : "game over");
-      print(
-        record && score > 0 ? { text: `New best: ${score}! `, cls: "ok" } : { text: `Score ${score}. `, cls: "dim" },
-        { text: "play again", run: "snake" },
+      if (record) {
+        best = play.score;
+        try { localStorage.setItem(key, String(best)); } catch {}
+      }
+      result.replaceChildren(
+        render(record ? { text: `New best: ${play.score}! `, cls: "ok" } : { text: `Score ${play.score}. `, cls: "dim" }),
+        render({ text: "play again", run: name }),
       );
       scrollDown();
       finished();
     }
 
-    placeFood();
-    showStatus("arrow keys or WASD to start (or swipe the board)");
-    draw();
+    showStatus(play.hint);
+    play.draw(true);
     scrollDown();
     input.focus({ preventScroll: true });
     frame = requestAnimationFrame(loop);
     return over;
+  }
+
+  // Snake, on a board of contribution-graph cells. It eats the coloured cells (brighter ones are
+  // worth more and speed it up) and dies on the walls or itself. It moves a cell at a time, but
+  // glides between cells, drawn like the snake on my profile.
+  function snake() {
+    return arcade("snake", ({ ctx, width, height }) => {
+      const PITCH = 16;
+      const CELL = 12;
+      const cols = Math.floor(width / PITCH);
+      const rows = Math.floor(height / PITCH);
+      const left = Math.floor((width - cols * PITCH) / 2);
+      const top = Math.floor((height - rows * PITCH) / 2);
+      const LEVELS = ["#01311f", "#034525", "#0f6d31", "#00c647"];
+      const size = (k) => 6.5 + 7.9 * 0.8 ** k; // the head is biggest, shrinking toward the tail
+
+      // It waits in the middle, three long, until the first key sends it off in any direction.
+      const middle = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+      let body = [0, 1, 2].map((k) => ({ x: middle.x - k, y: middle.y }));
+      let before = body; // where each segment was a step ago, to glide from
+      let dir = { x: 1, y: 0 };
+      const turns = [];
+      let food = null;
+      let since = 0; // seconds into the current step
+      const stepTime = () => Math.max(0.07, 0.14 - play.score * 0.002);
+
+      const square = (g, cx, cy, s, color) => {
+        g.fillStyle = color;
+        g.beginPath();
+        g.roundRect(left + cx - s / 2, top + cy - s / 2, s, s, Math.min(3, s / 4));
+        g.fill();
+      };
+      const centre = (c) => c * PITCH + PITCH / 2;
+      // The empty board, drawn once.
+      const ratio = ctx.getTransform().a;
+      const board = document.createElement("canvas");
+      board.width = ctx.canvas.width;
+      board.height = ctx.canvas.height;
+      const b = board.getContext("2d");
+      b.scale(ratio, ratio);
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) square(b, centre(x), centre(y), CELL, "#22201d");
+
+      function placeFood() {
+        const taken = new Set(body.map((c) => c.y * cols + c.x));
+        const free = [];
+        for (let i = 0; i < cols * rows; i++) if (!taken.has(i)) free.push(i);
+        const i = free[Math.floor(Math.random() * free.length)];
+        food = { x: i % cols, y: Math.floor(i / cols), level: 1 + Math.floor(Math.random() * 4) };
+      }
+
+      // One cell along. False if it hits a wall or itself.
+      function step() {
+        if (turns.length) dir = turns.shift();
+        const head = { x: body[0].x + dir.x, y: body[0].y + dir.y };
+        const eating = food.x === head.x && food.y === head.y;
+        // The tail moves out of the way this step unless the snake grows.
+        const blocking = eating ? body : body.slice(0, -1);
+        if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows) return false;
+        if (blocking.some((c) => c.x === head.x && c.y === head.y)) return false;
+        before = eating ? [...body, body.at(-1)] : body;
+        body = [head, ...(eating ? body : body.slice(0, -1))];
+        if (eating) {
+          play.score += food.level;
+          placeFood();
+        }
+        return true;
+      }
+
+      const play = {
+        hint: touchScreen() ? "swipe to start" : "arrow keys or WASD to start",
+        started: false,
+        score: 0,
+        input(action) {
+          const move = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[action];
+          if (!move) return;
+          if (!play.started) {
+            play.started = true;
+            // Going back the way it faces: turn it round first, rather than ignore the key.
+            if (move.x === -dir.x && move.y === -dir.y) body = body.map((_, k) => ({ x: middle.x - move.x * k, y: middle.y - move.y * k }));
+            before = body;
+            dir = move;
+            return;
+          }
+          // Queued, so two quick presses between steps both count; never a U-turn.
+          const last = turns.at(-1) ?? dir;
+          if ((move.x === -last.x && move.y === -last.y) || (move.x === last.x && move.y === last.y)) return;
+          if (turns.length < 2) turns.push(move);
+        },
+        update(dt) {
+          since += dt;
+          while (since >= stepTime()) {
+            since -= stepTime();
+            if (!step()) return false;
+          }
+          return true;
+        },
+        draw(showPlayer) {
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(board, 0, 0, width, height);
+          square(ctx, centre(food.x), centre(food.y), CELL, LEVELS[food.level - 1]);
+          if (!showPlayer) return;
+          const t = Math.min(1, since / stepTime());
+          for (let k = body.length - 1; k >= 0; k--) {
+            const from = before[k] ?? body[k];
+            const x = from.x + (body[k].x - from.x) * (play.started ? t : 1);
+            const y = from.y + (body[k].y - from.y) * (play.started ? t : 1);
+            square(ctx, centre(x), centre(y), size(k), k === 0 ? "#c37bd4" : "#9c4fb0");
+          }
+        },
+      };
+      placeFood();
+      return play;
+    });
+  }
+
+  // Dive: the fish from my profile's dive strip, in the same water. Space, ↑, a click or a tap
+  // kicks it up; it sinks the rest of the time. Get through the gaps between dredging nets
+  // hanging from the surface and clumps of seaweed growing from the seabed.
+  async function dive() {
+    const { createScene, sprite, FISH, PX, weed } = await import("./dive-scene.js");
+    return arcade("dive", ({ ctx, width, height }) => {
+      const scene = createScene(width, height, ctx.getTransform().a);
+      const floor = scene.floor;
+      const fishW = FISH[0].length * PX;
+      const fishH = FISH.length * PX;
+      const fishX = Math.round(width * 0.2);
+
+      const gravity = 1.9 * floor; // px/s²
+      const kick = -Math.sqrt(2 * gravity * 0.13 * floor); // rises about an eighth of the water
+      // The way through: about twice what one kick rises, so it takes timing.
+      const gap = Math.round(Math.min(120, Math.max(84, floor * 0.26)) / PX) * PX;
+      const NET = 16 * PX; // a net's width
+      const spacing = Math.max(200, Math.round(width / 3.2));
+
+      let y = Math.round((floor / 2 - fishH / 2) / PX) * PX;
+      let vy = 0;
+      let time = 0;
+      let scroll = 0;
+      const walls = [];
+      const trail = [];
+
+      const speed = () => Math.min(230, 140 + play.score * 4);
+      function addWall(x) {
+        const margin = PX * 6;
+        const gapTop = Math.round((margin + Math.random() * (floor - gap - margin * 2)) / PX) * PX;
+        // The seaweed: four strands spread across the net's width, the tallest reaching the gap,
+        // each swaying on its own. (Only three art pixels between them: no way through.)
+        const tallest = Math.ceil((floor + 2 - gapTop - gap) / PX);
+        const strands = [0, 5, 9, 14].map((col, i) => ({
+          dx: col * PX,
+          art: weed(i === 1 ? tallest : tallest - Math.floor(Math.random() * 3)),
+          seconds: 2.2 + Math.random() * 1.8,
+          delay: Math.random() * 3,
+        }));
+        walls.push({ x, gapTop, weedTop: floor + 2 - tallest * PX, weedWidth: strands.at(-1).dx + 2 * PX, strands, passed: false });
+      }
+
+      // A dredging net hanging from the surface: a diamond mesh of rope between two side ropes,
+      // with a heavy beam and lead weights along its bottom edge.
+      function drawNet(x, bottom) {
+        const rows = bottom / PX;
+        ctx.globalAlpha = 0.75;
+        ctx.fillStyle = "#cdbb8f";
+        for (let r = 0; r < rows - 2; r++) {
+          for (let c = 1; c < 15; c++) {
+            if ((c + r) % 6 === 0 || (((c - r) % 6) + 6) % 6 === 0) ctx.fillRect(x + c * PX, r * PX, PX, PX);
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#a8935f";
+        ctx.fillRect(x, 0, PX, bottom - PX);
+        ctx.fillRect(x + NET - PX, 0, PX, bottom - PX);
+        ctx.fillStyle = "#6b5333";
+        ctx.fillRect(x - PX, bottom - 2 * PX, NET + 2 * PX, 2 * PX);
+        ctx.fillStyle = "#5b6470";
+        for (let c = 0; c < 16; c += 3) ctx.fillRect(x + c * PX, bottom, PX * 2, PX);
+      }
+
+      const play = {
+        hint: touchScreen() ? "tap to swim" : "Space, ↑ or click to swim",
+        started: false,
+        score: 0,
+        input(action) {
+          if (action !== "tap" && action !== "up") return;
+          if (!play.started) {
+            play.started = true;
+            addWall(width + PX * 10);
+          }
+          vy = kick;
+          trail.push({ x: fishX - 2, y: y + fishH / 2, r: 2, life: 1 }, { x: fishX - 7, y: y + fishH / 2 + 3, r: 1.5, life: 1 });
+        },
+        update(dt) {
+          vy = Math.min(vy + gravity * dt, 0.9 * floor);
+          y += vy * dt;
+          if (y < PX * 2) {
+            y = PX * 2; // the surface: it bumps its nose, no harm done
+            vy = Math.max(vy, 0);
+          }
+          if (y + fishH > floor) return false;
+          const move = speed() * dt;
+          scroll += move;
+          for (const w of walls) w.x -= move;
+          if (walls.at(-1).x < width - spacing) addWall(width + PX * 10);
+          if (walls[0].x < -NET - PX * 4) walls.shift();
+          for (const w of walls) {
+            if (!w.passed && w.x + NET < fishX) {
+              w.passed = true;
+              play.score += 1;
+            }
+            // A little forgiving at the edges of the sprite.
+            const top = fishX + fishW - PX > w.x && fishX + PX < w.x + NET && y + PX < w.gapTop + PX;
+            const bottom = fishX + fishW - PX > w.x && fishX + PX < w.x + w.weedWidth && y + fishH - PX > w.weedTop;
+            if (top || bottom) return false;
+          }
+          for (const b of trail) {
+            b.y -= 30 * dt;
+            b.x -= move * 0.6;
+            b.life -= dt * 0.8;
+          }
+          while (trail.length && trail[0].life <= 0) trail.shift();
+          return true;
+        },
+        draw(showPlayer) {
+          time = performance.now() / 1000;
+          scene.drawWater(ctx, time);
+          scene.drawLight(ctx, time);
+          for (const w of walls) drawNet(Math.round(w.x), w.gapTop);
+          scene.drawSeabed(ctx, time, scroll);
+          for (const w of walls) {
+            for (const s of w.strands) scene.drawWeed(ctx, s.art, Math.round(w.x) + s.dx, time, s.seconds, s.delay, 2);
+          }
+          ctx.strokeStyle = "#d8f3ff";
+          ctx.lineWidth = 1;
+          for (const b of trail) {
+            ctx.globalAlpha = Math.max(0, b.life) * 0.8;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+          if (!showPlayer) return;
+          // It bobs like the strip's fish until the first kick.
+          const fy = Math.round(play.started ? y : y + Math.sin(time * 2.4) * 2);
+          sprite(ctx, FISH, fishX, fy);
+        },
+      };
+      return play;
+    });
   }
 
   // ---------- Running commands ----------
@@ -793,6 +995,8 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MEDIA_PADDING = 10; // .term-media's padding, top and bottom, in site.css
+const touchScreen = () => window.matchMedia("(hover: none)").matches;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- The red, yellow and green buttons ----------
