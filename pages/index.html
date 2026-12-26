@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ryan Cheong · full stack developer</title>
+  <meta name="description" content="Ryan Cheong, a full stack developer in Melbourne: web apps, desktop tools and systems software. Projects, stack, contact, and a tiny terminal to poke around in.">
+  <meta name="theme-color" content="#e4e0d6">
+  <script>
+    // Light or dark before anything is drawn: the visitor's choice, else their system's.
+    (() => {
+      let t = null;
+      try { t = localStorage.getItem("theme"); } catch {}
+      if ((t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.documentElement.dataset.theme = "dark";
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f8ca43'/%3E%3Cpath d='M8 11l5 5-5 5' fill='none' stroke='%23252422' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23252422' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/site.css">
+  <script type="module" src="assets/theme.js"></script>
+  <script type="module" src="assets/portfolio.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Ryan Cheong, home"><svg class="paperclip" viewBox="0 0 15 34" aria-hidden="true"><clipPath id="behind-paper"><path d="M-5-5H20V8H7v4h13V40H-5z"/></clipPath><g clip-path="url(#behind-paper)"><g transform="rotate(4 7 8)"><path class="edge" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="metal" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="shine" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/></g></g></svg>Ryan Cheong</a>
+    <nav class="modes" aria-label="Sections">
+      <a href="#work">Work</a>
+      <a href="#terminal">Terminal</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <span class="grow"></span>
+    <button type="button" class="icon-btn" data-theme-toggle><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+    <a class="btn small" href="https://github.com/veloxity343">GitHub ↗</a>
+  </header>
+
+  <main class="page" id="top">
+    <section class="hero">
+      <div class="hero-text">
+        <p class="hand">hi, I'm</p>
+        <h1>Ryan<br>Cheong</h1>
+        <p class="lead mono">Full stack developer · Melbourne, Australia</p>
+        <p class="lead-2">Web apps, desktop tools and systems software, in TypeScript, Python, Rust, C# and C.</p>
+        <p class="status mustard"><span class="dot" aria-hidden="true"></span><span><strong>Open to work</strong><span class="eyebrow">software, systems, data and DevOps roles</span></span></p>
+        <div class="row">
+          <a class="btn primary" href="#work">See my work</a>
+          <a class="btn" href="#contact">Get in touch</a>
+        </div>
+      </div>
+      <div class="hero-term">
+        <section class="term" id="terminal" aria-label="Interactive terminal"></section>
+        <p class="hand note">↑ type in here, or tap a command</p>
+      </div>
+    </section>
+
+    <section class="section" id="work">
+      <div class="page-head">
+        <h2 style="--no: '01'">Work</h2>
+        <span class="eyebrow" id="project-count"></span>
+      </div>
+      <div class="cards" id="projects"></div>
+      <h3 class="sub">From the 42 curriculum</h3>
+      <div class="minis" id="curriculum"></div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="page-head"><h2 style="--no: '02'">About</h2></div>
+      <div class="about">
+        <div class="panel"><ul class="points" id="about-list"></ul></div>
+        <div class="panel"><h3>Stack</h3><dl class="stack" id="stack"></dl></div>
+      </div>
+    </section>
+
+    <section class="section" id="contact">
+      <div class="page-head"><h2 style="--no: '03'">Contact</h2></div>
+      <div class="welcome">
+        <p class="hand">say hi!</p>
+        <p id="contact-text"></p>
+        <div class="row" id="contact-links"></div>
+      </div>
+    </section>
+
+    <noscript><p class="panel">This page fills itself in with JavaScript. Everything here is also on <a href="https://github.com/veloxity343">Ryan's GitHub profile</a>.</p></noscript>
+  </main>
+
+  <footer class="foot mono">
+    <span>Plain HTML, CSS and JS. The look comes from <a href="https://github.com/questodian/Questodian">Questodian</a>.</span>
+    <a href="https://github.com/veloxity343/veloxity343/tree/main/pages">Source</a>
+  </footer>
+</body>
+</html>
