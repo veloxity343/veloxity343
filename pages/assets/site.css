@@ -21,6 +21,14 @@
   font-stretch: 82%;
   src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");
 }
+/* Stand-ins for the headings, for when that font hasn't arrived in time (a slow connection): the
+   common system fonts, each scaled to take up about the same width as the real thing. Unscaled,
+   they're a fifth wider, enough to run the big name under the terminal beside it. Each scale is
+   the real font's width over the stand-in's, for the name in capitals. */
+@font-face { font-family: "Display fallback Arial"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial"); font-weight: 100 900; size-adjust: 88.5%; }
+@font-face { font-family: "Display fallback Helvetica"; src: local("Helvetica Neue Bold"), local("HelveticaNeue-Bold"), local("Helvetica Neue"); font-weight: 100 900; size-adjust: 90%; }
+@font-face { font-family: "Display fallback Liberation"; src: local("Liberation Sans Bold"), local("LiberationSans-Bold"); font-weight: 100 900; size-adjust: 88.5%; }
+@font-face { font-family: "Display fallback DejaVu"; src: local("DejaVu Sans Bold"), local("DejaVuSans-Bold"); font-weight: 100 900; size-adjust: 81.5%; }
 @font-face {
   font-family: "Space Mono";
   font-style: normal;
@@ -65,7 +73,7 @@
   --gap: 16px;
   --topbar: 58px;
   --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --display: "Archivo Display", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --display: "Archivo Display", "Display fallback Arial", "Display fallback Helvetica", "Display fallback Liberation", "Display fallback DejaVu", sans-serif;
   --mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --hand: "Reenie Beanie", "Bradley Hand", cursive;
   --ease: cubic-bezier(0.32, 0.72, 0, 1);
