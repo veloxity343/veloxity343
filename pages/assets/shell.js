@@ -561,8 +561,9 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       const LEVELS = ["#01311f", "#034525", "#0f6d31", "#00c647"];
       const size = (k) => 6.5 + 7.9 * 0.8 ** k; // the head is biggest, shrinking toward the tail
 
-      const middle = Math.floor(rows / 2);
-      let body = [{ x: 2, y: middle }, { x: 1, y: middle }, { x: 0, y: middle }];
+      // It waits in the middle, three long, until the first key sends it off in any direction.
+      const middle = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+      let body = [0, 1, 2].map((k) => ({ x: middle.x - k, y: middle.y }));
       let before = body; // where each segment was a step ago, to glide from
       let dir = { x: 1, y: 0 };
       const turns = [];
@@ -619,7 +620,14 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         input(action) {
           const move = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[action];
           if (!move) return;
-          play.started = true;
+          if (!play.started) {
+            play.started = true;
+            // Going back the way it faces: turn it round first, rather than ignore the key.
+            if (move.x === -dir.x && move.y === -dir.y) body = body.map((_, k) => ({ x: middle.x - move.x * k, y: middle.y - move.y * k }));
+            before = body;
+            dir = move;
+            return;
+          }
           // Queued, so two quick presses between steps both count; never a U-turn.
           const last = turns.at(-1) ?? dir;
           if ((move.x === -last.x && move.y === -last.y) || (move.x === last.x && move.y === last.y)) return;
