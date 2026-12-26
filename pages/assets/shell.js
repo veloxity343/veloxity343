@@ -6,6 +6,7 @@
 //   ~/about.txt  ~/stack.txt  ~/contact.txt
 //   ~/projects/<project>/README.md
 //   ~/projects/42-curriculum/<project>/README.md
+//   ~/.dive  ~/.snake   (hidden: `ls -a` shows them)
 
 import * as content from "./content.js";
 
@@ -42,10 +43,12 @@ const MARKUP = `
  *  - startWhenSeen: type the intro only once it's scrolled into view (the portfolio).
  *  - extra: an element for the title bar's right-hand side (an "open full screen" link).
  *  - links: { portfolio } for `exit` and `portfolio`.
+ *  - missing: the address of a page that doesn't exist (the not-found page): it opens with a
+ *    failed `cd` there instead of typing `whoami`.
  *  - lights: what the title bar's red, yellow and green buttons do. Each is left out (the button
  *    does nothing) or { href, label } (go there, with an animation).
  */
-export function mountShell(root, { autofocus = false, pageTitle = false, startWhenSeen = false, extra = null, links = {}, lights = {} } = {}) {
+export function mountShell(root, { autofocus = false, pageTitle = false, startWhenSeen = false, extra = null, links = {}, lights = {}, missing = null } = {}) {
   root.innerHTML = MARKUP;
   const q = (sel) => root.querySelector(sel);
   const screen = q(".term-screen");
@@ -66,15 +69,17 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   // A line is a list of pieces. A piece is a string, or
   //   { text, cls }            styled text
   //   { text, cls, run: cmd }  click to run a command
-  //   { text, cls, href: url } a link
+  //   { text, cls, href: url } a link (in a new tab, or this one with here: true)
   function render(piece) {
     if (typeof piece === "string") return document.createTextNode(piece);
     let el;
     if (piece.href) {
       el = document.createElement("a");
       el.href = piece.href;
-      el.target = "_blank";
-      el.rel = "noopener";
+      if (!piece.here) {
+        el.target = "_blank";
+        el.rel = "noopener";
+      }
       el.className = `link ${piece.cls ?? ""}`;
     } else if (piece.run) {
       el = document.createElement("button");
@@ -99,6 +104,14 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     output.append(div);
   }
   const blank = () => print("");
+  // Puts an element (a picture, a game board) on its own line.
+  function printElement(el) {
+    const div = document.createElement("div");
+    div.className = "term-media";
+    div.append(el);
+    output.append(div);
+    return div;
+  }
   const err = (text, ...rest) => print({ text, cls: "err" }, ...rest);
 
   // Lines from terminal-content.mjs's session ([text, style] pairs).
@@ -128,6 +141,8 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         "about.txt": file(showAbout),
         "stack.txt": file(() => printSession(fromSession("stack"))),
         "contact.txt": file(showContact),
+        ".dive": file(dive),
+        ".snake": file(() => print("It's a game. Run it: ", { text: "snake", run: "snake" })),
         projects: dir({
           ...Object.fromEntries(projects.map((p) => [p.name, projectDir(p)])),
           "42-curriculum": dir(Object.fromEntries(curriculum.map((p) => [p.name, projectDir(p)]))),
@@ -244,6 +259,8 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     ping: ping,
     vim: () => print("You're already in the best editor: this one. (Type ", { text: "help", run: "help" }, " for commands.)"),
     hello: () => print("Hi! 👋 Try ", { text: "whoami", run: "whoami" }, "."),
+    dive,
+    snake: playSnake,
   };
   HIDDEN.nano = HIDDEN.emacs = HIDDEN.vim;
   HIDDEN.hi = HIDDEN.hello;
@@ -258,7 +275,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       print("  ", { text: name, cls: "ok", run: name }, { text: usage.slice(name.length).padEnd(width - name.length), cls: "dim" }, c.about);
     }
     blank();
-    print({ text: "Tab completes names, ↑ and ↓ go through history.", cls: "dim" });
+    print({ text: "Tab completes names, ↑ and ↓ go through history. A few things are hidden: ", cls: "dim" }, { text: "ls -a", run: "ls -a" });
   }
 
   function entry(parts, name, node) {
@@ -268,7 +285,11 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       : { text: name, run: `cat ${path}` };
   }
 
-  function ls([path = "."] = []) {
+  const hidden = (name) => name.startsWith(".");
+
+  function ls(args = []) {
+    const all = args.some((a) => /^-\w*a/.test(a));
+    const path = args.find((a) => !a.startsWith("-")) ?? ".";
     const parts = resolve(path);
     const node = nodeAt(parts);
     if (!node) return err(`ls: ${path}: No such file or directory`);
@@ -276,6 +297,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     const real = canonical(parts);
     const pieces = [];
     for (const [name, child] of Object.entries(node.children)) {
+      if (hidden(name) && !all) continue;
       if (pieces.length) pieces.push("   ");
       pieces.push(entry(real, name, child));
     }
@@ -324,7 +346,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
   function tree() {
     const walk = (node, parts, indent) => {
-      const names = Object.keys(node.children);
+      const names = Object.keys(node.children).filter((name) => !hidden(name));
       names.forEach((name, i) => {
         const child = node.children[name];
         const last = i === names.length - 1;
@@ -385,6 +407,190 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       scrollDown();
     }
     print({ text: "(I rebuilt ping from scratch once: ", cls: "dim" }, { text: "cat ft_ping", run: "cat ~/projects/ft_ping" }, { text: ")", cls: "dim" });
+  }
+
+  // ---------- Hidden extras ----------
+  // The dive strip from the README, deploy-generated next to this file.
+  function dive() {
+    const img = document.createElement("img");
+    img.src = new URL("dive.svg", import.meta.url).href;
+    img.alt = "Pixel-art fish swimming over a seabed";
+    img.className = "term-dive";
+    img.addEventListener("load", scrollDown, { once: true });
+    printElement(img);
+    print({ text: "(The same fish swim at the bottom of my GitHub profile.)", cls: "dim" });
+  }
+
+  // Snake, on a board of contribution-graph cells. Arrow keys or WASD (or swipes) steer, q quits.
+  // The game owns the keyboard while it runs; `game` is how the input hands keys over.
+  let game = null;
+  const SNAKE_LEVELS = ["#01311f", "#034525", "#0f6d31", "#00c647"];
+
+  function playSnake() {
+    const PITCH = 14;
+    const CELL = 11;
+    const cols = Math.max(12, Math.min(40, Math.floor((output.clientWidth - 4) / PITCH)));
+    const rows = 10;
+    const canvas = document.createElement("canvas");
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = cols * PITCH * ratio;
+    canvas.height = rows * PITCH * ratio;
+    canvas.style.width = `${cols * PITCH}px`;
+    canvas.style.height = `${rows * PITCH}px`;
+    canvas.className = "term-snake";
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Snake game board");
+    const ctx = canvas.getContext("2d");
+    ctx.scale(ratio, ratio);
+
+    let best = 0;
+    try { best = Number(localStorage.getItem("snake-best")) || 0; } catch {}
+    const status = document.createElement("div");
+    output.append(status);
+    printElement(canvas);
+    const showStatus = (note) => {
+      status.replaceChildren(
+        render({ text: "snake", cls: "bold" }),
+        render({ text: `  score ${score}  best ${best}  `, cls: "key" }),
+        render({ text: note, cls: "dim" }),
+      );
+    };
+
+    const at = (x, y) => y * cols + x;
+    let body = [at(2, 5), at(1, 5), at(0, 5)];
+    let dir = [1, 0];
+    const turns = [];
+    let food = null;
+    let score = 0;
+    let started = false;
+    let dead = false;
+    let flash = true;
+
+    function placeFood() {
+      const taken = new Set(body);
+      const free = [];
+      for (let i = 0; i < cols * rows; i++) if (!taken.has(i)) free.push(i);
+      food = { cell: free[Math.floor(Math.random() * free.length)], level: 1 + Math.floor(Math.random() * 4) };
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, cols * PITCH, rows * PITCH);
+      const cell = (i, color) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect((i % cols) * PITCH + 1, Math.floor(i / cols) * PITCH + 1, CELL, CELL, 2);
+        ctx.fill();
+      };
+      for (let i = 0; i < cols * rows; i++) cell(i, "#22201d");
+      if (food) cell(food.cell, SNAKE_LEVELS[food.level - 1]);
+      if (flash) body.forEach((i, k) => cell(i, k === 0 ? "#c37bd4" : "#9c4fb0"));
+    }
+
+    // Queued turns, so two quick key presses between steps both count (but never a U-turn).
+    function steer(dx, dy) {
+      const last = turns.at(-1) ?? dir;
+      if ((dx === -last[0] && dy === -last[1]) || (dx === last[0] && dy === last[1])) return;
+      if (turns.length < 2) turns.push([dx, dy]);
+      if (!started) {
+        started = true;
+        showStatus("q to quit");
+      }
+    }
+
+    const KEYS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] };
+    let finished;
+    const over = new Promise((r) => (finished = r));
+    game = {
+      key(e) {
+        const key = e.key.toLowerCase();
+        if (e.key === "Escape" || key === "q" || (e.ctrlKey && key === "c")) end("quit");
+        else if (e.ctrlKey || e.metaKey || e.altKey) return; // shortcuts still work
+        else if (KEYS[e.key] ?? KEYS[key]) steer(...(KEYS[e.key] ?? KEYS[key]));
+        e.preventDefault(); // nothing gets typed while playing
+      },
+    };
+
+    // Swipes on the board steer too.
+    let touch = null;
+    canvas.addEventListener("pointerdown", (e) => (touch = [e.clientX, e.clientY]));
+    canvas.addEventListener("pointerup", (e) => {
+      if (!touch) return;
+      const dx = e.clientX - touch[0];
+      const dy = e.clientY - touch[1];
+      touch = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
+      if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0);
+      else steer(0, Math.sign(dy));
+    });
+    canvas.style.touchAction = "none";
+
+    function step() {
+      if (turns.length) dir = turns.shift();
+      const head = body[0];
+      const x = (head % cols) + dir[0];
+      const y = Math.floor(head / cols) + dir[1];
+      const next = at(x, y);
+      const eating = food && next === food.cell;
+      // The tail moves out of the way this step unless the snake grows.
+      const blocking = eating ? body : body.slice(0, -1);
+      if (x < 0 || x >= cols || y < 0 || y >= rows || blocking.includes(next)) return end("crash");
+      body.unshift(next);
+      if (eating) {
+        score += food.level;
+        placeFood();
+        showStatus("q to quit");
+      } else body.pop();
+    }
+
+    let last = 0;
+    let frame;
+    function loop(now) {
+      const interval = Math.max(70, 140 - score * 2);
+      if (started && now - last >= interval) {
+        last = now;
+        step();
+        if (dead) return;
+      }
+      draw();
+      frame = requestAnimationFrame(loop);
+    }
+
+    async function end(how) {
+      if (dead) return;
+      dead = true;
+      cancelAnimationFrame(frame);
+      game = null;
+      if (how === "crash" && !reducedMotion) {
+        // Blinks, like the snake on my profile when it dies.
+        for (let i = 0; i < 6; i++) {
+          flash = !flash;
+          draw();
+          await sleep(150);
+        }
+      }
+      flash = true;
+      draw();
+      const record = score > best;
+      if (record) {
+        best = score;
+        try { localStorage.setItem("snake-best", String(best)); } catch {}
+      }
+      showStatus(how === "quit" ? "quit" : "game over");
+      print(
+        record && score > 0 ? { text: `New best: ${score}! `, cls: "ok" } : { text: `Score ${score}. `, cls: "dim" },
+        { text: "play again", run: "snake" },
+      );
+      scrollDown();
+      finished();
+    }
+
+    placeFood();
+    showStatus("arrow keys or WASD to start (or swipe the board)");
+    draw();
+    scrollDown();
+    input.focus({ preventScroll: true });
+    frame = requestAnimationFrame(loop);
+    return over;
   }
 
   // ---------- Running commands ----------
@@ -464,6 +670,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     if (node?.type === "dir") {
       for (const [name, child] of Object.entries(node.children)) {
         if (cmd === "cd" && child.type !== "dir") continue;
+        if (hidden(name) && !current.slice(base.length).startsWith(".")) continue;
         options.push(base + name + (child.type === "dir" ? "/" : ""));
       }
     }
@@ -493,6 +700,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   }
 
   input.addEventListener("keydown", (e) => {
+    if (game) return game.key(e);
     if (e.key === "Tab") {
       e.preventDefault();
       complete();
@@ -555,8 +763,17 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   }
 
   async function start() {
+    if (missing) return notFound();
     await sleep(reducedMotion ? 0 : 500);
     await typeOut("whoami");
+  }
+
+  function notFound() {
+    print(...promptPieces(), `cd ${missing}`);
+    err(`cd: ${missing}: No such page`);
+    blank();
+    print("Nothing lives at that address. Try ", { text: "the portfolio", href: links.portfolio, here: true }, ", ", { text: "help", run: "help" }, " to look around here, or ", { text: "ls ~/projects", run: "ls ~/projects" }, ".");
+    blank();
   }
 
   updatePrompt();

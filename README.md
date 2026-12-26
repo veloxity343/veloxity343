@@ -101,8 +101,6 @@
 
 </details>
 
-More on my **[portfolio ↗](https://veloxity343.github.io/veloxity343/)**.
-
 <a href="https://veloxity343.github.io/veloxity343/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats-dark.svg">

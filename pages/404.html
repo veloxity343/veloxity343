@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not found · Ryan Cheong</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#e4e0d6">
+  <script>
+    // Light unless the visitor chose dark, applied before anything is drawn.
+    (() => {
+      let t = null;
+      try { t = localStorage.getItem("theme"); } catch {}
+      if (t === "dark") document.documentElement.dataset.theme = "dark";
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f8ca43'/%3E%3Cpath d='M8 11l5 5-5 5' fill='none' stroke='%23252422' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23252422' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/veloxity343/assets/site.css">
+  <script type="module" src="/veloxity343/assets/theme.js"></script>
+  <script type="module">
+    // GitHub Pages shows this page for any address under the site that doesn't exist, at that
+    // address: so every link here is absolute.
+    import { mountShell, profileUrl } from "/veloxity343/assets/shell.js";
+    let missing = location.pathname;
+    try { missing = decodeURIComponent(missing); } catch {}
+    mountShell(document.getElementById("terminal"), {
+      autofocus: true,
+      links: { portfolio: "/veloxity343/" },
+      missing,
+      lights: {
+        close: { href: profileUrl, label: "Close: back to Ryan's GitHub" },
+        minimize: { href: "/veloxity343/", label: "Minimize: back to the portfolio" },
+        maximize: { href: "/veloxity343/aboutme/", label: "Maximize: open the full-screen terminal" },
+      },
+    });
+  </script>
+</head>
+<body class="full">
+  <header class="topbar">
+    <a class="brand" href="/veloxity343/" aria-label="Ryan Cheong, home"><svg class="paperclip" viewBox="0 0 15 34" aria-hidden="true"><clipPath id="behind-paper"><path d="M-5-5H20V8H7v4h13V40H-5z"/></clipPath><g clip-path="url(#behind-paper)"><g transform="rotate(4 7 8)"><path class="edge" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="metal" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="shine" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/></g></g></svg>Ryan Cheong</a>
+    <nav class="modes" aria-label="Sections">
+      <a href="/veloxity343/aboutme/">Terminal</a>
+      <a href="/veloxity343/#about">About</a>
+      <a href="/veloxity343/#work">Work</a>
+      <a href="/veloxity343/#contact">Contact</a>
+    </nav>
+    <span class="grow"></span>
+    <button type="button" class="icon-btn" data-theme-toggle><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
+    <a class="btn small" href="https://github.com/veloxity343">GitHub ↗</a>
+  </header>
+  <main class="full-main">
+    <section class="term" id="terminal" aria-label="Interactive terminal"></section>
+    <noscript><p class="panel">This terminal needs JavaScript. The same information is on <a href="/veloxity343/">the portfolio</a>.</p></noscript>
+  </main>
+</body>
+</html>
