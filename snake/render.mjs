@@ -8,6 +8,9 @@
 // - Each segment sits in a wrapper that switches it on once the snake is long
 //   enough to have it, and off when the snake dies.
 // - A dead snake is drawn as a separate, still copy that blinks, then vanishes.
+//   Each death makes the next life faster (the blink and the finale keep the
+//   normal pace), so it doesn't drag after a crash. Every life has its own set
+//   of segments, delayed by its own step length.
 // - The finale: once every cell is eaten, the snake blinks and vanishes, then a
 //   snake runs along each row (even rows from the left, odd from the right, a
 //   beat apart), putting each cell's colour back as it passes and emptying the
@@ -39,11 +42,39 @@ export function renderSvg(
   grid,
   plan,
   palette,
-  { stepMs = 100, winBlink = 8, lapLength = 5, lapSpeed = 2, rowStagger = 1.5, endHold = 6 } = {},
+  {
+    stepMs = 100,
+    speedUp = 1.25, // each death makes the next life this much faster...
+    maxSpeed = 3, // ...up to this many times the first life's speed
+    winBlink = 8,
+    lapLength = 5,
+    lapSpeed = 2,
+    rowStagger = 1.5,
+    endHold = 6,
+  } = {},
 ) {
   const { path, eats, lives, deaths, initialLength } = plan;
   const W = grid.length;
   const lastStep = path.length - 1;
+
+  // --- Time: how long each step of the route takes. ---
+  // Moves in life L take stepMs / speed(L); everything else (the pause while a
+  // dead snake blinks, and the finale) takes stepMs.
+  const lifeStepMs = lives.map((_, L) => stepMs / Math.min(maxSpeed, speedUp ** L));
+  const stepLength = new Array(path.length).fill(stepMs);
+  lives.forEach((life, L) => {
+    for (let i = life.start + 1; i <= life.end; i++) stepLength[i] = lifeStepMs[L];
+  });
+  const startOf = [0];
+  for (let i = 1; i < path.length; i++) startOf[i] = startOf[i - 1] + stepLength[i];
+  // Milliseconds from the start of the loop to step s (fractional steps allowed;
+  // past the route, steps are stepMs long).
+  const time = (s) => {
+    if (s >= lastStep) return startOf[lastStep] + (s - lastStep) * stepMs;
+    if (s <= 0) return 0;
+    const i = Math.floor(s);
+    return startOf[i] + (s - i) * stepLength[i + 1];
+  };
 
   // --- Finale timing (in steps; lap snakes move lapSpeed cells per step). ---
   const lapStart = lastStep + 1 + winBlink + 2;
@@ -53,9 +84,8 @@ export function renderSvg(
   // When the lap snake's head reaches cell (x, y), which is when it's coloured again.
   const refillAt = (x, y) => rowStart(y) + (fromLeft(y) ? x : W - 1 - x) * perCell;
   const lapEnd = rowStart(6) + (W - 1 + lapLength) * perCell + 1;
-  const totalSteps = Math.ceil(lapEnd + endHold);
-  const duration = totalSteps * stepMs;
-  const pct = (step) => `${n((Math.max(0, Math.min(step, totalSteps)) / totalSteps) * 100)}%`;
+  const duration = Math.ceil(time(lapEnd + endHold));
+  const pct = (step) => `${n((Math.max(0, Math.min(time(step), duration)) / duration) * 100)}%`;
 
   const css = [];
   const body = [];
@@ -145,31 +175,29 @@ export function renderSvg(
   headFrames.push(`100%{transform:${at(lastStep)}}`);
   css.push(`@keyframes head{${headFrames.join("")}}`);
 
-  // --- When each segment exists. ---
+  // --- The segments of each life. ---
   // In each life the snake starts at initialLength and grows by one per eat.
-  // Segment k first shows k steps into the life (it starts off-screen), or once
-  // the snake has grown long enough, and disappears when the life ends.
-  const visible = []; // visible[k] = list of [fromStep, toStep]
-  for (const life of lives) {
+  // Segment k follows the head k of that life's steps behind. It first shows k
+  // steps into the life (coming out of the corner), or once the snake has grown
+  // long enough, and disappears when the life ends.
+  const segments = [];
+  lives.forEach((life, L) => {
     const lifeEats = eats.filter((e) => e.step >= life.start && e.step <= life.end);
     const maxLength = initialLength + lifeEats.length;
     for (let k = 0; k < maxLength; k++) {
-      const from =
-        k < initialLength ? life.start + k : lifeEats[k - initialLength].step;
-      (visible[k] ??= []).push([from, life.end + 1]);
+      const from = k < initialLength ? life.start + k : lifeEats[k - initialLength].step;
+      const id = `v${L}_${k}`;
+      css.push(
+        `@keyframes ${id}{0%{opacity:0}${pct(from)}{opacity:1}${pct(life.end + 1)}{opacity:0}100%{opacity:0}}`,
+        `.${id}{animation-name:${id}}`,
+      );
+      const size = segmentSize(k);
+      const o = n((PITCH - size) / 2);
+      segments.push({
+        k,
+        svg: `<g class="v ${id}"><rect class="s" style="animation-delay:${n(k * lifeStepMs[L])}ms" x="${o}" y="${o}" width="${n(size)}" height="${n(size)}" rx="${n(size / 3.2)}"/></g>`,
+      });
     }
-  }
-  const segments = [];
-  visible.forEach((ranges, k) => {
-    const frames = ["0%{opacity:0}"];
-    for (const [from, to] of ranges) frames.push(`${pct(from)}{opacity:1}`, `${pct(to)}{opacity:0}`);
-    frames.push("100%{opacity:0}");
-    css.push(`@keyframes v${k}{${frames.join("")}}`, `.v${k}{animation-name:v${k}}`);
-    const size = segmentSize(k);
-    const o = n((PITCH - size) / 2);
-    segments.push(
-      `<g class="v v${k}"><rect class="s" style="animation-delay:${k * stepMs}ms" x="${o}" y="${o}" width="${n(size)}" height="${n(size)}" rx="${n(size / 3.2)}"/></g>`,
-    );
   });
 
   // --- Still copies of the snake: blinking where it died, and resting at the end. ---
@@ -227,7 +255,10 @@ export function renderSvg(
     `<svg viewBox="-16 -32 ${width} 192" width="${width}" height="192" xmlns="http://www.w3.org/2000/svg">` +
     `<style>${css.join("")}</style>` +
     body.join("") +
-    segments.reverse().join("") + // head drawn last, on top
+    segments
+      .sort((a, b) => b.k - a.k)
+      .map((seg) => seg.svg)
+      .join("") + // heads drawn last, on top
     `<clipPath id="grid"><rect x="0" y="0" width="${W * PITCH}" height="${7 * PITCH}"/></clipPath>` +
     `<g clip-path="url(#grid)">${lap.join("")}</g>` +
     `</svg>`
