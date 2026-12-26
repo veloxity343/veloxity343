@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="assets/site.css">
   <script type="module" src="assets/theme.js"></script>
   <script type="module" src="assets/portfolio.js"></script>
+  <script type="module" src="assets/motion.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -73,11 +74,16 @@
     </section>
 
     <section class="section" id="work">
-      <div class="page-head">
-        <h2 style="--no: '02'">Work</h2>
-        <span class="eyebrow" id="project-count"></span>
+      <div class="rail" id="work-rail">
+        <div class="stage">
+          <div class="page-head">
+            <h2 style="--no: '02'">Work</h2>
+            <span class="eyebrow" id="project-count"></span>
+          </div>
+          <div class="cards" id="projects"></div>
+          <div class="rail-bar" aria-hidden="true"><span></span></div>
+        </div>
       </div>
-      <div class="cards" id="projects"></div>
       <h3 class="sub">From the 42 curriculum</h3>
       <div class="minis" id="curriculum"></div>
     </section>
