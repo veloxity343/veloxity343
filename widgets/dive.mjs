@@ -1,6 +1,11 @@
 // Dive scene: a short pixel-art strip of water above a seabed. Two fish swim
 // back and forth, turning at each end; seaweed sways, light shimmers and a few
 // bubbles drift up. Pure decoration: it loops forever and uses no data.
+//
+// The water is drawn on the same grid of PX-sized art pixels as the rest: a few
+// bands of colour whose edges are slow pixel waves, dithered where they meet,
+// each band drifting sideways (neighbours in opposite directions), with stepped
+// light rays on top. Bubbles stay round.
 
 import { n, random, sprite, svgDoc } from "./svg.mjs";
 
@@ -8,6 +13,13 @@ const W = 840;
 const H = 84;
 const PX = 3; // size of one art pixel
 const SAND = H - 14; // top of the sand
+
+// The waves between the water's bands repeat every WAVE pixels (a multiple of PX).
+const WAVE = 240;
+
+// The water, from the surface down to the sand.
+// Neighbouring bands are close in colour, so they blend into each other.
+const WATER = ["#1479a8", "#12709d", "#106792", "#0e5e86", "#0c557b", "#0a4c70"];
 
 const PALETTE = {
   O: "#ff8c3a", // orange fish
@@ -37,27 +49,95 @@ export function renderDive() {
     `.px{shape-rendering:crispEdges}`,
     `.ray{animation:ray ease-in-out infinite alternate}`,
     `@keyframes ray{from{opacity:.35}to{opacity:1}}`,
+    // Rays also widen and narrow a little, fanning from where they meet the surface.
+    `.breathe{transform-box:fill-box;transform-origin:50% 0;animation:breathe ease-in-out infinite alternate}`,
+    `@keyframes breathe{from{transform:scaleX(.95)}to{transform:scaleX(1.05)}}`,
     `.weed{transform-box:fill-box;transform-origin:50% 100%;animation:sway ease-in-out infinite alternate}`,
     `@keyframes sway{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}`,
     `.bob{animation:bob ease-in-out infinite alternate}`,
     `@keyframes bob{from{transform:translateY(-2px)}to{transform:translateY(2px)}}`,
     `.bub{fill:none;stroke:#d8f3ff;stroke-width:1;animation:rise ease-in infinite}`,
     `@keyframes rise{0%{transform:translate(0,0);opacity:0}15%{opacity:.8}100%{transform:translate(var(--dx),var(--dy));opacity:0}}`,
+    `@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-${WAVE}px)}}`,
+    `.glint{opacity:0;animation:glint ease-in-out infinite}`,
+    `@keyframes glint{0%,100%{opacity:0}50%{opacity:.6}}`,
   ];
 
-  let body =
-    `<defs><linearGradient id="water" x1="0" y1="0" x2="0" y2="1">` +
-    `<stop offset="0" stop-color="#1279a8"/><stop offset="1" stop-color="#083d63"/></linearGradient>` +
-    `<linearGradient id="rayFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8fbff" stop-opacity=".2"/><stop offset="1" stop-color="#e8fbff" stop-opacity="0"/></linearGradient>` +
-    `<clipPath id="frame"><rect width="${W}" height="${H}" rx="8"/></clipPath></defs>` +
-    `<g clip-path="url(#frame)"><rect width="${W}" height="${H}" fill="url(#water)"/>` +
-    `<rect width="${W}" height="2" fill="#7fd6f5" opacity=".35"/>`;
+  const defs = `<clipPath id="frame"><rect width="${W}" height="${H}" rx="8"/></clipPath>`;
+  let body = `<defs>${defs}</defs><g clip-path="url(#frame)" class="px">`;
 
-  // Light rays from the surface.
+  // Water: the top colour fills it all; each band below is drawn over it from its
+  // wavy top edge down. The waves repeat every WAVE pixels, so drifting a band by
+  // WAVE (one art pixel at a time, very slowly) loops without a seam.
+  body += `<rect width="${W}" height="${SAND}" fill="${WATER[0]}"/>`;
+  // (The waves have their own random numbers, so the rest of the scene keeps its layout.)
+  const waveRnd = random(7);
+  const rows = Math.ceil(SAND / PX);
+  const bandRows = rows / WATER.length;
+  for (let i = 1; i < WATER.length; i++) {
+    const base = Math.round(i * bandRows);
+    const phase = waveRnd() * Math.PI * 2;
+    const tilt = waveRnd() * Math.PI * 2;
+    // The edge's row in each column: two waves, one twice as long as the other.
+    const edge = (col) => {
+      const a = (2 * Math.PI * col * PX) / WAVE;
+      return base + Math.round(1.2 * Math.sin(a + phase) + 0.8 * Math.sin(2 * a + tilt));
+    };
+    const cols = (W + WAVE) / PX + 1;
+    let band = `M0 ${SAND}`;
+    let dither = "";
+    for (let c = 0; c < cols; c++) {
+      const y = edge(c) * PX;
+      band += `V${y}h${PX}`;
+      // The band above reaches down into this one through every other pixel.
+      if (c % 2 === 0) dither += `M${c * PX} ${y}h${PX}v${PX}h-${PX}z`;
+    }
+    band += `V${SAND}z`;
+    // Neighbouring bands drift opposite ways, each at its own unhurried pace.
+    const seconds = n(70 + waveRnd() * 50);
+    const style = `animation:drift ${seconds}s steps(${WAVE / PX}) infinite${i % 2 ? " reverse" : ""};animation-delay:-${n(waveRnd() * seconds)}s`;
+    body += `<g style="${style}"><path d="${band}" fill="${WATER[i]}"/><path d="${dither}" fill="${WATER[i - 1]}"/></g>`;
+  }
+
+  // The surface: patches of light of uneven length along the top, drifting slowly
+  // like the bands, and a scatter of glints just under it that twinkle one by one.
+  let surface = "";
+  const cols = (W + WAVE) / PX;
+  const shine = (c) => {
+    const a = (2 * Math.PI * c * PX) / WAVE;
+    return Math.sin(a + 1.3) + 0.7 * Math.sin(3 * a + 0.4) + 0.4 * Math.sin(5 * a + 2.1);
+  };
+  for (let c = 0; c < cols; c++) {
+    const v = shine(c);
+    if (v > -0.2) surface += `M${c * PX} 0h${PX}v${PX}h-${PX}z`;
+    // Where the light is brightest it reaches a pixel deeper.
+    if (v > 1.1) surface += `M${c * PX} ${PX}h${PX}v${PX}h-${PX}z`;
+  }
+  const surfaceSeconds = n(90 + waveRnd() * 30);
+  body += `<g style="animation:drift ${surfaceSeconds}s steps(${WAVE / PX}) infinite"><path d="${surface}" fill="#7fd6f5" opacity=".45"/></g>`;
+  for (let i = 0; i < 26; i++) {
+    const x = Math.floor(waveRnd() * (W / PX)) * PX;
+    const y = (1 + Math.floor(waveRnd() * 2)) * PX;
+    const seconds = n(2.5 + waveRnd() * 3);
+    body += `<rect class="glint" x="${x}" y="${y}" width="${PX}" height="${PX}" fill="#bfefff" style="animation-duration:${seconds}s;animation-delay:-${n(waveRnd() * seconds)}s"/>`;
+  }
+
+  // Light rays from the surface: stairs of faint pixels, fading with depth.
   for (let i = 0; i < 6; i++) {
     const x = 30 + i * 140 + rnd() * 60;
-    const w = 18 + rnd() * 20;
-    body += `<path class="ray" style="animation-duration:${n(3 + rnd() * 3)}s;animation-delay:-${n(rnd() * 4)}s" d="M${n(x)} 0h${n(w)}l${n(24 + rnd() * 20)} ${SAND}h-${n(w * 2)}z" fill="url(#rayFade)"/>`;
+    const w = Math.round((18 + rnd() * 20) / PX);
+    const shimmer = `animation-duration:${n(3 + rnd() * 3)}s;animation-delay:-${n(rnd() * 4)}s`;
+    const drift = (24 + rnd() * 20) / SAND; // sideways per pixel of depth
+    let ray = "";
+    for (let r = 0; r * PX < SAND; r++) {
+      const y = r * PX;
+      const left = Math.round((x + drift * y) / PX) * PX;
+      const width = Math.max(1, Math.round(w * (1 - (0.5 * y) / SAND))) * PX;
+      const opacity = n(0.2 * (1 - y / SAND) ** 1.3);
+      if (opacity > 0.01) ray += `<rect x="${left}" y="${y}" width="${width}" height="${PX}" opacity="${opacity}"/>`;
+    }
+    const breathe = `animation-duration:${n(7 + waveRnd() * 6)}s;animation-delay:-${n(waveRnd() * 13)}s`;
+    body += `<g class="breathe" style="${breathe}"><g class="ray" fill="#e8fbff" style="${shimmer}">${ray}</g></g>`;
   }
 
   // Seabed: sand, rocks, coral and seaweed.
