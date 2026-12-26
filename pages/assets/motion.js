@@ -30,14 +30,22 @@ if (!calm.matches) {
     [".page-head", null],
     ["#about .panel", null],
     [".sub", null],
-    ["#curriculum > .mini", 12],
     ["#contact .welcome > *", null],
   ];
+  // The curriculum list comes in all together (one after another) with its title: under the
+  // Work rail it's held still on screen, so its lower rows would never scroll far enough up.
+  const minis = [...document.querySelectorAll("#curriculum > .mini")];
+  const listTitle = document.querySelector("#work .sub");
+  minis.forEach((node, i) => {
+    node.classList.add("reveal");
+    node.style.setProperty("--i", i + 1);
+  });
   const seen = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         e.target.classList.add("in");
+        if (e.target === listTitle) minis.forEach((node) => node.classList.add("in"));
         seen.unobserve(e.target);
       }
     },
@@ -70,6 +78,14 @@ if (!calm.matches) {
     const page = document.querySelector(".page");
     const inner = page.clientWidth - parseFloat(getComputedStyle(page).paddingLeft) * 2;
     stage.style.setProperty("--rail-pad", `${Math.max(28, (innerWidth - inner) / 2)}px`);
+    // The curriculum list sits under the rail, so the whole stage has to fit on screen; on a short
+    // window it doesn't, and the projects stay a plain list.
+    const kids = [...stage.children];
+    const tall = kids.at(-1).getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
+    if (tall > stage.clientHeight - 16) {
+      rail.classList.remove("pinned");
+      return (distance = 0);
+    }
     distance = Math.max(0, track.scrollWidth - stage.clientWidth + parseFloat(getComputedStyle(stage).paddingLeft) * 2);
     rail.style.height = `${stage.offsetHeight + distance}px`;
   }
