@@ -179,14 +179,21 @@ if (!calm.matches) {
     requestAnimationFrame(frame);
   };
   addEventListener("scroll", kick, { passive: true });
-  addEventListener("resize", () => {
+  const relayout = () => {
+    seen = [innerWidth, innerHeight];
     layout();
     x = through() * distance;
     kick();
+  };
+  // A phone's browser bars slide away and back as the page scrolls, and each time is a resize;
+  // laying out again then would jump the page under the finger. The rail's held stage is sized
+  // to the screen with the bars showing, so only a new width or a real change of height (the
+  // phone turned, the window resized) needs a new layout.
+  let seen = [innerWidth, innerHeight];
+  addEventListener("resize", () => {
+    if (innerWidth !== seen[0] || Math.abs(innerHeight - seen[1]) > 160) relayout();
   });
   // Fonts change the cards' sizes once they load.
-  document.fonts.ready.then(() => dispatchEvent(new Event("resize")));
-  layout();
-  x = through() * distance;
-  kick();
+  document.fonts.ready.then(relayout);
+  relayout();
 }
