@@ -10,8 +10,6 @@ on:
     paths:
       - "pages/**"
       - "widgets/terminal-content.mjs"
-      - "widgets/dive.mjs"
-      - "widgets/svg.mjs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -35,18 +33,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The terminal reads the same text as the README widget, and its `dive` command shows the
-      # same fish.
+      # The terminal reads the same text as the README widget.
       - name: assemble site
         run: |
           mkdir _site
           cp -r pages/. _site/
           cp widgets/terminal-content.mjs _site/assets/content.js
-          node --input-type=module -e '
-            import { writeFileSync } from "node:fs";
-            import { renderDive } from "./widgets/dive.mjs";
-            writeFileSync("_site/assets/dive.svg", renderDive());
-          '
 
       # GitHub Pages lets browsers reuse a file for 10 minutes without asking for a newer one.
       # Tagging every script and stylesheet address with the commit means each deploy gets new
