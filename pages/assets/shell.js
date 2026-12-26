@@ -1,4 +1,4 @@
-// A tiny pretend shell about Ryan, for the portfolio (embedded) and /aboutme/ (full screen).
+// A tiny pretend shell about me, for the portfolio (embedded) and /aboutme/ (full screen).
 // Everything it knows comes from content.js, which the deploy workflow copies from
 // widgets/terminal-content.mjs (the same file the README terminal widget types out).
 //
@@ -13,7 +13,7 @@ import * as content from "./content.js";
 const { prompt: who, session, about, projects, curriculum, contact } = content;
 const HOME = ["home", who.user];
 const linkTo = (name) => contact.links.find((l) => l.name === name);
-/** Ryan's GitHub profile, from content.js: where the red button goes. */
+/** My GitHub profile, from content.js: where the red button goes. */
 export const profileUrl = linkTo("github").url;
 
 // The prompt's placeholder: the longest of these that fits (an input can't wrap it).

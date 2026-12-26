@@ -14,7 +14,7 @@
 
 <p align="center">
 	<a href="https://veloxity343.github.io/veloxity343/aboutme/">
-		<img alt="Terminal typing out whoami, Ryan's projects and tech stack. Opens an interactive version" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/terminal.svg" width="720">
+		<img alt="Terminal typing out whoami, projects and tech stack. Opens an interactive version" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/terminal.svg" width="720">
 	</a>
 	<br>
 	<sub><a href="https://veloxity343.github.io/veloxity343/aboutme/">Click the terminal to try it yourself ↗</a></sub>
@@ -105,7 +105,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg">
-  <img alt="Ryan's GitHub stats: contributions, streaks, repositories and top languages" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg" width="100%">
+  <img alt="GitHub stats: contributions, streaks, repositories and top languages" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg" width="100%">
 </picture>
 </a>
 
@@ -119,6 +119,6 @@ Open to software, systems, data and DevOps roles, in Melbourne or beyond. Messag
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
-  <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
+  <img alt="Animation of a snake eating my GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
 </picture>
 </a>

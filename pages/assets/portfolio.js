@@ -235,7 +235,7 @@ mountShell(document.getElementById("terminal"), {
   startWhenSeen: true,
   extra: full,
   lights: {
-    close: { href: profileUrl, label: "Close: back to Ryan's GitHub" },
+    close: { href: profileUrl, label: "Close: back to GitHub" },
     maximize: { href: "aboutme/", label: "Maximize: open the full-screen terminal" },
   },
 });

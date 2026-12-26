@@ -1,7 +1,7 @@
 name: check links
 
 # Once a week, checks every link in the README, the portfolio pages and the text they share.
-# If one is broken the run fails, and GitHub emails the repo owner about it.
+# If one is broken the run fails, and GitHub sends an email about it.
 
 on:
   schedule:
