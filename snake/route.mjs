@@ -2,12 +2,13 @@
 //
 // Rules:
 // - The snake moves one cell per step, up/down/left/right, and only within the
-//   grid. Each life starts in the top-left corner, three segments long, the
-//   body coming out of that corner behind the head.
+//   grid, over real days only. Each life starts in the top-left corner, three
+//   segments long, the body coming out of that corner behind the head.
 // - Entering a coloured cell eats it, and the snake grows by one segment.
 // - It eats strictly by colour, lightest level first: darker cells are walls
 //   until every lighter cell is gone. (Only if a light cell is completely
-//   walled in by darker ones may it cut through the cheapest darker cell.)
+//   walled in by darker ones may it cut through the cheapest darker cell,
+//   eating it early. So every cell is always reachable and the plan finishes.)
 // - It prefers straight lines: among equally short routes it takes the one
 //   with the fewest turns (an L-shape rather than a zigzag staircase).
 // - It always heads straight for the nearest cell it's due to eat, steering
@@ -31,10 +32,13 @@ const TURN_COST = 0.01; // breaks ties between equally long routes in favour of 
 export function planRoute(grid, { initialLength = 3, deathPause = 8 } = {}) {
   const W = grid.length;
   const H = 7;
-  const inBoard = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+  // Only real days are part of the board: the first and last weeks can be partial,
+  // and the days missing from them are walls.
+  const inBoard = (x, y) => x >= 0 && x < W && y >= 0 && y < H && grid[x][y] != null;
   const key = (x, y) => y * W + x;
   const pos = (k) => ({ x: k % W, y: Math.floor(k / W) });
-  const CORNER = key(0, 0);
+  // The top-left corner: the first real day of the first week.
+  const CORNER = key(0, grid[0].findIndex((level) => level != null));
   const OFF = -1; // key for a segment still to come out of the corner
 
   // Uneaten coloured cells: key -> level.
