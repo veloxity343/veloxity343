@@ -7,11 +7,11 @@
   <meta name="description" content="A tiny interactive shell about Ryan Cheong, a full stack developer in Melbourne: whoami, projects, stack and contact.">
   <meta name="theme-color" content="#e4e0d6">
   <script>
-    // Light or dark before anything is drawn: the visitor's choice, else their system's.
+    // Light unless the visitor chose dark, applied before anything is drawn.
     (() => {
       let t = null;
       try { t = localStorage.getItem("theme"); } catch {}
-      if ((t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark") document.documentElement.dataset.theme = "dark";
+      if (t === "dark") document.documentElement.dataset.theme = "dark";
     })();
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f8ca43'/%3E%3Cpath d='M8 11l5 5-5 5' fill='none' stroke='%23252422' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23252422' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -26,9 +26,9 @@
   <header class="topbar">
     <a class="brand" href="../" aria-label="Ryan Cheong, home"><svg class="paperclip" viewBox="0 0 15 34" aria-hidden="true"><clipPath id="behind-paper"><path d="M-5-5H20V8H7v4h13V40H-5z"/></clipPath><g clip-path="url(#behind-paper)"><g transform="rotate(4 7 8)"><path class="edge" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="metal" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/><path class="shine" d="M12 9V6.5a4.5 4.5 0 0 0-9 0V23a2.75 2.75 0 0 0 5.5 0V13.5"/></g></g></svg>Ryan Cheong</a>
     <nav class="modes" aria-label="Sections">
-      <a href="../#work">Work</a>
-      <a href="../#terminal" class="on" aria-current="page">Terminal</a>
+      <a href="./" class="on" aria-current="page">Terminal</a>
       <a href="../#about">About</a>
+      <a href="../#work">Work</a>
       <a href="../#contact">Contact</a>
     </nav>
     <span class="grow"></span>

@@ -24,7 +24,7 @@
 - I ship with **AI coding agents** (Claude Code, OpenCode), working from clear specs, project rules and review, not vibes.
 - Off the keyboard: scuba diving and swimming.
 
-<a href="https://veloxity343.github.io/veloxity343/#about"><img alt="Pixel-art fish swimming above a seabed of coral and seaweed" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/dive.svg" width="100%"></a>
+<a href="https://veloxity343.github.io/veloxity343/"><img alt="Pixel-art fish swimming above a seabed of coral and seaweed" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/dive.svg" width="100%"></a>
 
 ## Projects and stack
 

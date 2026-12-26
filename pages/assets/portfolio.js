@@ -70,9 +70,9 @@ const full = el("a", { className: "btn small", href: "aboutme/", textContent: "F
 mountShell(document.getElementById("terminal"), { startWhenSeen: true, extra: full });
 
 // ---------- Top bar: which section is on screen ----------
-// The one whose top has passed a line a third of the way down the window; none at the very top,
-// except the terminal, which sits in the first screen.
-const links = [...document.querySelectorAll(".modes a")];
+// The one whose top has passed a line a third of the way down the window; none at the very top.
+// Only links to sections of this page count (Terminal goes to the full-screen page).
+const links = [...document.querySelectorAll('.modes a[href^="#"]')];
 const targets = links.map((a) => document.querySelector(a.getAttribute("href")));
 function mark() {
   const line = innerHeight / 3;

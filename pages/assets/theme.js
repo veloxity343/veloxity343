@@ -1,5 +1,5 @@
-// The light/dark switch in the top bar. The page's <head> applies the saved choice (or the
-// system's) before anything is drawn; this only handles the button.
+// The light/dark switch in the top bar. The page's <head> applies the saved choice (light if
+// none) before anything is drawn; this only handles the button.
 const root = document.documentElement;
 
 function show() {
