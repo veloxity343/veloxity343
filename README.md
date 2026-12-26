@@ -5,26 +5,31 @@
 </p>
 
 <p align="center">
+	<a href="https://veloxity343.github.io/veloxity343/"><img alt="Portfolio" src="https://img.shields.io/badge/Portfolio-veloxity343.github.io-f8ca43?labelColor=252422"></a>
 	<a href="https://www.linkedin.com/in/ryan-cheong-807b90265/"><img alt="LinkedIn" src="https://img.shields.io/badge/LinkedIn-Connect-0A66C2?logo=linkedin&logoColor=white"></a>
-	<img alt="Location" src="https://img.shields.io/badge/Melbourne-Australia-blue">
 	<img alt="Open to work: software, systems, data and DevOps roles" src="https://img.shields.io/badge/Open%20to%20work-software%20%C2%B7%20systems%20%C2%B7%20data%20%C2%B7%20DevOps-2ea44f">
 </p>
 
 <p align="center">
-	<img alt="Terminal typing out whoami, Ryan's projects and tech stack" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/terminal.svg" width="720">
+	<a href="https://veloxity343.github.io/veloxity343/aboutme/">
+		<img alt="Terminal typing out whoami, Ryan's projects and tech stack. Opens an interactive version" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/terminal.svg" width="720">
+	</a>
+	<br>
+	<sub><a href="https://veloxity343.github.io/veloxity343/aboutme/">Click the terminal to try it yourself ↗</a></sub>
 </p>
 
 ## About me
 
-- I build full stack applications in **TypeScript, React, Node.js, Python, Rust and C# / .NET**, and systems software in **C and C++**.
+- Studying software engineering at **42 Kuala Lumpur**, after an **MSc in Epidemiology** at the University of Melbourne, so I like messy data turned into something useful.
 - I ship with **AI coding agents** (Claude Code, OpenCode), working from clear specs, project rules and review, not vibes.
-- Studying software engineering at **42 Kuala Lumpur** (project-based, peer-reviewed), after an **MSc in Epidemiology** at the University of Melbourne, so I like messy data turned into something useful.
-- Currently building **Detour**, a geospatial trip planner for Victoria on OpenStreetMap data.
-- Off the keyboard: scuba diving (Advanced Open Water) and swimming.
+- Off the keyboard: scuba diving and swimming.
 
-<img alt="Pixel-art fish swimming above a seabed of coral and seaweed" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/dive.svg" width="100%">
+<a href="https://veloxity343.github.io/veloxity343/#about"><img alt="Pixel-art fish swimming above a seabed of coral and seaweed" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/dive.svg" width="100%"></a>
 
-## Featured projects
+## Projects and stack
+
+<details>
+<summary><b>Featured projects</b></summary>
 
 | Project | Stack | What it is |
 |---|---|---|
@@ -36,6 +41,8 @@
 | [**ft_ping**](https://github.com/veloxity343/ft_ping) | C | `ping` rebuilt from scratch with raw ICMP sockets, matched against inetutils behaviour. |
 | [**minishell**](https://github.com/veloxity343/minishell) | C | Bash-like shell: parsing, pipes, redirections, built-ins and signals. |
 | [**Inception**](https://github.com/veloxity343/inception) | Docker Compose | Multi-container NGINX, WordPress and MariaDB stack with TLS, built from scratch images. |
+
+</details>
 
 <details>
 <summary><b>More from the 42 curriculum</b></summary>
@@ -50,7 +57,9 @@
 
 </details>
 
-## Tech stack
+<details>
+<summary><b>Tech stack</b></summary>
+<br>
 
 **Languages**  
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -88,23 +97,31 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)
 
+</details>
+
+More on my **[portfolio ↗](https://veloxity343.github.io/veloxity343/)**.
+
+<a href="https://veloxity343.github.io/veloxity343/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg">
   <img alt="Ryan's GitHub stats: contributions, streaks, repositories and top languages" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg" width="100%">
 </picture>
+</a>
 
 ## Get in touch
 
-Hiring for a software engineering, systems, data or DevOps role? I'm based in Melbourne and open to opportunities beyond it, so I'd love to hear from you. The easiest place to start is a message on [LinkedIn](https://www.linkedin.com/in/ryan-cheong-807b90265/), and from there I'm happy to share my resume, email and phone number, or set up a call.
+Open to software, systems, data and DevOps roles, in Melbourne or beyond. Message me on [LinkedIn](https://www.linkedin.com/in/ryan-cheong-807b90265/) and I'll share my resume or set up a call.
 
 <br>
 
+<a href="https://veloxity343.github.io/veloxity343/">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
   <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
 </picture>
+</a>
 
 <!--
 <picture>

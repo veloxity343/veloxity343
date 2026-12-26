@@ -1,0 +1,50 @@
+name: deploy pages
+
+# Publishes pages/ to veloxity343.github.io/veloxity343/
+# (the portfolio, with the interactive terminal also at /aboutme/).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "pages/**"
+      - "widgets/terminal-content.mjs"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The terminal reads the same text as the README widget.
+      - name: assemble site
+        run: |
+          mkdir _site
+          cp -r pages/. _site/
+          cp widgets/terminal-content.mjs _site/assets/content.js
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
