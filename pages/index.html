@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Where scripts, frames and requests may come from: this site, the chat form's
+       delivery (Web3Forms) and its check for bots (hCaptcha). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; img-src 'self' data:; connect-src 'self' https://api.web3forms.com https://hcaptcha.com https://*.hcaptcha.com; frame-src https://hcaptcha.com https://*.hcaptcha.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Ryan Cheong · full stack developer</title>
   <meta name="description" content="Ryan Cheong, a full stack developer in Melbourne: web apps, desktop tools and systems software. Projects, stack, contact, and a tiny terminal to poke around in.">
   <meta name="theme-color" content="#e4e0d6">
@@ -17,14 +20,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ryan Cheong, full stack developer in Melbourne, next to a terminal showing whoami">
   <meta name="twitter:card" content="summary_large_image">
-  <script>
-    // Light unless the visitor chose dark, applied before anything is drawn.
-    (() => {
-      let t = null;
-      try { t = localStorage.getItem("theme"); } catch {}
-      if (t === "dark") document.documentElement.dataset.theme = "dark";
-    })();
-  </script>
+  <script src="assets/saved-theme.js"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f8ca43'/%3E%3Cpath d='M8 11l5 5-5 5' fill='none' stroke='%23252422' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23252422' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/site.css">

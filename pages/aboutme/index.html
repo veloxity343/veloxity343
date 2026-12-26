@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Where scripts, frames and requests may come from: only this site. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>~ · Ryan Cheong</title>
   <meta name="description" content="A tiny interactive shell about Ryan Cheong, a full stack developer in Melbourne: whoami, projects, stack and contact.">
   <meta name="theme-color" content="#e4e0d6">
@@ -17,31 +19,11 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Ryan Cheong, full stack developer in Melbourne, next to a terminal showing whoami">
   <meta name="twitter:card" content="summary_large_image">
-  <script>
-    // Light unless the visitor chose dark, applied before anything is drawn.
-    (() => {
-      let t = null;
-      try { t = localStorage.getItem("theme"); } catch {}
-      if (t === "dark") document.documentElement.dataset.theme = "dark";
-    })();
-  </script>
+  <script src="../assets/saved-theme.js"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f8ca43'/%3E%3Cpath d='M8 11l5 5-5 5' fill='none' stroke='%23252422' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 22h8' stroke='%23252422' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="../assets/site.css">
   <script type="module" src="../assets/theme.js"></script>
-  <script type="module">
-    import { mountShell, profileUrl } from "../assets/shell.js";
-    mountShell(document.getElementById("terminal"), {
-      autofocus: true,
-      pageTitle: true,
-      links: { portfolio: "../" },
-      lights: {
-        close: { href: profileUrl, label: "Close: back to GitHub" },
-        minimize: { href: "../", label: "Minimize: back to the portfolio" },
-        // Already full screen: for now, green does what yellow does.
-        maximize: { href: "../", label: "Exit full screen: back to the portfolio" },
-      },
-    });
-  </script>
+  <script type="module" src="../assets/aboutme.js"></script>
 </head>
 <body class="full">
   <header class="topbar">
