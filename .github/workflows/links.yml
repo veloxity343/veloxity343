@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: lycheeverse/lychee-action@v2
+      # Held to an exact version: a tag can be moved to different code.
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # Links starting with / (like the README's /img/wave.gif) are files in this repo. The
           # not-found page's links are paths on the live site instead, and the other pages cover

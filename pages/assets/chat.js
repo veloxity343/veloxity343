@@ -10,6 +10,11 @@ import {
   asDrawn, bringOut, el, grow, layOver, onClickOutside, onLeave, sendBack, shrink, shut, touchScreen,
 } from "./utils.js";
 
+// A check for bots (hcaptcha.com) before each message goes. It loads only once someone presses
+// Send, so nobody else's visit involves it. The key is the one Web3Forms gives its free plan.
+const CAPTCHA_KEY = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";
+const CAPTCHA = "https://js.hcaptcha.com/1/api.js?render=explicit&recaptchacompat=off&onload=captchaReady";
+
 const field = (label, control) => el("label", { className: "field" }, el("span", { textContent: label }), control);
 
 function mount() {
@@ -22,7 +27,12 @@ function mount() {
   const send = el("button", { type: "submit", className: "btn primary", textContent: "Send" });
   const status = el("p", { className: "chat-status" });
   status.setAttribute("role", "status");
-  const form = el("form", {}, field("Name", name), field("Email", email), field("Message", message), trap, send);
+  const elsewhere = (href, textContent) => el("a", { href, textContent, target: "_blank", rel: "noopener" });
+  const notice = el(
+    "p", { className: "chat-notice" },
+    "Protected by hCaptcha: its ", elsewhere("https://www.hcaptcha.com/privacy", "privacy policy"), " and ", elsewhere("https://www.hcaptcha.com/terms", "terms"), " apply.",
+  );
+  const form = el("form", {}, field("Name", name), field("Email", email), field("Message", message), trap, send, notice);
 
   const again = el("button", { type: "button", className: "btn", textContent: "Write another" });
   const sent = el("div", { className: "chat-sent", hidden: true }, el("p", { className: "hand", textContent: "thanks!" }), again);
@@ -52,6 +62,10 @@ function mount() {
   // written goes with it.
   const dialog = el("dialog", { className: "viewer chat-viewer", ariaLabel: "Send me a message" });
   document.body.append(dialog);
+  const puzzleBox = el("div", { className: "puzzle" });
+  const puzzle = el("dialog", { className: "viewer", ariaLabel: "Check that you're not a bot" }, puzzleBox);
+  const checkbox = el("div", { hidden: true }); // hCaptcha wants somewhere for its tick box, though it's never shown
+  document.body.append(puzzle, checkbox);
   const opener = el("button", { type: "button", className: "btn", textContent: "Send a message" });
   document.getElementById("contact-links").append(opener);
   let cameFrom = null; // what the panel was brought to the middle from: `opener`, or `fab` for the corner
@@ -179,7 +193,7 @@ function mount() {
   onLeave(dialog, panel, closeMiddle);
   // The same in the corner; whatever was clicked keeps the focus. (`opener` brings the open panel
   // to the middle instead.)
-  onClickOutside(document, [chat, dialog, opener], () => {
+  onClickOutside(document, [chat, dialog, opener, puzzle], () => {
     if (isOpen() && !inMiddle()) toggle(false, false);
   });
   // The browser can insist on closing a dialog (Escape pressed twice): tidy up after it.
@@ -189,6 +203,42 @@ function mount() {
   chat.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && isOpen()) toggle(false);
   });
+
+  // The check passes most people unseen, or shows a puzzle: in a dialog of its own, over the form
+  // wherever that is. Gives the pass to send along with the message.
+  let captcha = null; // the check, once loaded: its id
+  function loadCaptcha() {
+    return new Promise((resolve, reject) => {
+      const script = el("script", { src: CAPTCHA, async: true });
+      const fail = () => {
+        script.remove();
+        reject(new Error("the check didn't load"));
+      };
+      const late = setTimeout(fail, 15000);
+      script.onerror = fail;
+      window.captchaReady = () => {
+        clearTimeout(late);
+        resolve(window.hcaptcha.render(checkbox, {
+          sitekey: CAPTCHA_KEY,
+          size: "invisible",
+          theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+          "challenge-container": puzzleBox,
+          "open-callback": () => puzzle.open || puzzle.showModal(),
+        }));
+      };
+      document.head.append(script);
+    });
+  }
+  async function passCheck() {
+    captcha ??= await loadCaptcha();
+    try {
+      return (await window.hcaptcha.execute(captcha, { async: true })).response;
+    } finally {
+      puzzle.close();
+    }
+  }
+  // Leaving the puzzle gives up on sending, for now.
+  onLeave(puzzle, puzzleBox, () => window.hcaptcha.close(captcha));
 
   function say(text, bad = false) {
     status.textContent = text;
@@ -208,6 +258,7 @@ function mount() {
     send.textContent = "Sending…";
     say("");
     try {
+      const pass = await passCheck();
       const res = await fetch(ENDPOINT, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -218,6 +269,7 @@ function mount() {
           email: email.value.trim(), // replying to the message goes here
           message: message.value.trim(),
           botcheck: trap.checked,
+          "h-captcha-response": pass,
         }),
         signal: AbortSignal.timeout(20000),
       });
@@ -228,9 +280,10 @@ function mount() {
       sent.hidden = false;
       say("Your message is on its way. I'll reply by email.");
       if (isOpen()) again.focus();
-    } catch {
-      // What they wrote stays put.
-      say("That didn't send. Please try again, or message me on LinkedIn.", true);
+    } catch (why) {
+      // What they wrote stays put. (hCaptcha gives its reasons as plain words.)
+      const left = why === "challenge-closed" || why === "challenge-expired";
+      say(left ? "Not sent: the check wasn't finished. Press Send to try again." : "That didn't send. Please try again, or message me on LinkedIn.", true);
     } finally {
       send.disabled = false;
       send.textContent = "Send";
