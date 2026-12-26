@@ -10,11 +10,13 @@
   font-stretch: 62% 125%;
   src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");
 }
-/* Headings: the same file, held to a narrower width. */
+/* Headings: the same file, held to a narrower width. Held back (briefly) rather than swapped in:
+   a stand-in font is far wider, so the big name would first spill into the terminal beside it,
+   or show huge on a phone, and then shrink. */
 @font-face {
   font-family: "Archivo Display";
   font-style: normal;
-  font-display: swap;
+  font-display: block;
   font-weight: 100 900;
   font-stretch: 82%;
   src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");
@@ -99,7 +101,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-html { scroll-behavior: smooth; scroll-padding-top: calc(var(--topbar) + 12px); }
+html { scroll-behavior: smooth; scroll-padding-top: var(--topbar); } /* a section lands just under the top bar, filling the rest */
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   background: var(--bg);
@@ -153,7 +155,14 @@ p { overflow-wrap: anywhere; }
 .page { max-width: 1200px; margin: 0 auto; padding: 24px 28px 96px; }
 @media (max-width: 860px) { .page { padding: 16px 14px 72px; } }
 
-.section { margin-top: 72px; }
+/* Each section has the screen to itself, whatever its size: at least a screen tall, its content
+   in the middle, so the one before and the one after stay out of view. (svh: the screen as it
+   is with a phone's browser bars showing, so nothing hides under them.) A section taller than
+   the screen just runs on, with room either side. */
+.section {
+  min-height: calc(100svh - var(--topbar)); box-sizing: border-box; padding-block: 56px;
+  display: flex; flex-direction: column; justify-content: center;
+}
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
 .page-head h2 { margin: 0; font-size: clamp(2.7rem, 7vw, 5.2rem); line-height: 0.86; letter-spacing: -0.05em; word-spacing: 0.06em; }
 /* The section's number, ringed beside its title; not read aloud. */
@@ -347,7 +356,10 @@ a.card:hover { transform: rotate(-1deg) translateY(-3px); box-shadow: var(--rais
 .term-chips button:active { box-shadow: var(--pressed); }
 
 /* ---------------------------------------------------------------- portfolio */
-.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 36px; align-items: center; padding-top: 28px; }
+.hero {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 36px; align-items: center; padding-top: 28px;
+  min-height: calc(100svh - var(--topbar) - 24px); box-sizing: border-box; padding-bottom: 56px; /* the first screen, less the page's top padding */
+}
 .hero h1 { font-size: clamp(4rem, 10vw, 8.4rem); line-height: 0.82; letter-spacing: -0.055em; margin: 6px 0 22px; }
 .hero .hand { margin: 0; transform: rotate(-3deg); transform-origin: left; }
 .lead { margin: 0 0 6px; font-size: 0.95rem; }
@@ -440,5 +452,6 @@ body.full { height: 100dvh; display: flex; flex-direction: column; }
   display: block; height: 3px; margin-top: 28px; width: min(320px, 40%); border-radius: 3px;
   background: var(--well); box-shadow: var(--pressed); overflow: hidden;
 }
+.rail.pinned .sub { margin-top: 30px; }
 .rail-bar span { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; scale: var(--progress, 0) 1; }
 html.motion body { overflow-x: clip; }
