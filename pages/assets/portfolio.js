@@ -85,20 +85,37 @@ function over(from, to) {
   return `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`;
 }
 
+// Where a paper is when pulled all the way out of its folder: straight up from where it is now,
+// until its bottom clears the top of the card in front of it.
+function pulledOut(paper) {
+  const rest = getComputedStyle(paper).transform;
+  const card = paper.closest(".folder").querySelector(".card").getBoundingClientRect();
+  const rise = paper.getBoundingClientRect().bottom - card.top + 10;
+  return `translateY(${-rise}px) ${rest === "none" ? "" : rest}`;
+}
+
 async function takeOut(paper) {
   if (outPaper) return;
   outPaper = paper;
   const img = paper.querySelector("img");
-  const from = paper.getBoundingClientRect();
   viewerImg.src = img.currentSrc || img.src;
   viewerImg.alt = img.alt;
   viewerCaption.replaceChildren(el("span", { textContent: img.alt }), el("span", { className: "hint", textContent: `${touch() ? "tap" : "click"} outside to put it back` }));
-  await viewerImg.decode().catch(() => {});
+  const decoded = viewerImg.decode().catch(() => {});
+  // First it slides up out of the folder, from behind the card, then it's brought to the middle.
+  let lift;
+  if (!reducedMotion) {
+    lift = paper.animate([{ transform: pulledOut(paper) }], { duration: 280, easing: EASE, fill: "forwards" });
+    await lift.finished;
+  }
+  await decoded;
+  const from = paper.getBoundingClientRect();
   viewer.showModal();
   paper.classList.add("out");
+  lift?.cancel();
   if (reducedMotion) return;
   const to = viewerFigure.getBoundingClientRect();
-  viewerFigure.animate([{ transform: over(from, to), opacity: 0.6 }, { transform: "none", opacity: 1 }], { duration: 450, easing: EASE });
+  viewerFigure.animate([{ transform: over(from, to), opacity: 0.6 }, { transform: "none", opacity: 1 }], { duration: 420, easing: EASE });
   viewer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: "::backdrop" });
 }
 
@@ -107,14 +124,20 @@ async function putBack() {
   if (!paper || viewer.classList.contains("closing")) return;
   viewer.classList.add("closing");
   if (!reducedMotion) {
+    // The way it came: back to just above its folder, then down behind the card.
+    const out = pulledOut(paper);
+    const lift = paper.animate([{ transform: out }], { duration: 1, fill: "forwards" });
+    lift.finish();
     const to = viewerFigure.getBoundingClientRect();
     const home = over(paper.getBoundingClientRect(), to);
+    paper.classList.remove("out"); // waiting above the folder, under the dimming, to take over
     viewer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, pseudoElement: "::backdrop", fill: "forwards" });
-    // It fades out as it reaches the folder, as if slipping back behind the card.
     await viewerFigure.animate(
-      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: home, opacity: 0 }],
+      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.75 }, { transform: home, opacity: 0 }],
       { duration: 380, easing: EASE, fill: "forwards" },
     ).finished;
+    lift.cancel();
+    paper.animate([{ transform: out, offset: 0 }], { duration: 300, easing: EASE });
   }
   viewer.close();
   for (const a of viewer.getAnimations({ subtree: true })) a.cancel(); // drop the held last frames
