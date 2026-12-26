@@ -815,22 +815,30 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       .filter((words) => words.length);
   }
 
+  // Only what's really on the lists: every object also has names like `__proto__` built in.
+  function command(name) {
+    if (Object.hasOwn(COMMANDS, name)) return COMMANDS[name].run;
+    if (Object.hasOwn(HIDDEN, name)) return HIDDEN[name];
+  }
+
   async function execute(line) {
     if (busy) return;
     busy = true;
     print(...promptPieces(), line);
     const trimmed = line.trim();
-    if (trimmed) {
-      if (history.at(-1) !== trimmed) history.push(trimmed);
-      historyAt = history.length;
+    try {
+      if (trimmed) {
+        if (history.at(-1) !== trimmed) history.push(trimmed);
+        historyAt = history.length;
+      }
       for (const [name, ...args] of parse(trimmed)) {
-        const cmd = name.toLowerCase();
-        const known = COMMANDS[cmd]?.run ?? HIDDEN[cmd];
+        const known = command(name.toLowerCase());
         if (known) await known(args);
         else err(`command not found: ${name}. Type `, { text: "help", run: "help" }, " to see what's here.");
       }
+    } finally {
+      busy = false; // whatever happens, the prompt comes back
     }
-    busy = false;
     scrollDown();
   }
 
