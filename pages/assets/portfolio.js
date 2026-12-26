@@ -70,7 +70,6 @@ projectList.append(...projects.map(projectCard));
 // its folder.
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = () => matchMedia("(hover: none)").matches;
-const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const viewerImg = el("img");
 const viewerCaption = el("figcaption");
 const viewerFigure = el("figure", {}, viewerImg, viewerCaption);
@@ -79,10 +78,12 @@ document.body.append(viewer);
 let outPaper = null;
 
 // The transform that puts the figure (at `to`) over the paper (at `from`): same centre, same width.
-function over(from, to) {
+function over(paper, to) {
+  const from = paper.getBoundingClientRect(); // around it, tilted: its centre is still its centre
   const dx = from.left + from.width / 2 - (to.left + to.width / 2);
   const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  return `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`;
+  const tilt = getComputedStyle(paper).getPropertyValue("--r") || "0deg";
+  return `translate(${dx}px, ${dy}px) rotate(${tilt}) scale(${paper.offsetWidth / to.width})`;
 }
 
 // Where a paper is when pulled all the way out of its folder: straight up from where it is now,
@@ -94,6 +95,11 @@ function pulledOut(paper) {
   return `translateY(${-rise}px) ${rest === "none" ? "" : rest}`;
 }
 
+// One movement in two parts, out of the folder and on to the middle (or back): the first ends
+// moving and the second starts at that speed, so it reads as one smooth throw.
+const SPEEDING_UP = "cubic-bezier(0.45, 0, 0.85, 0.5)";
+const SLOWING_DOWN = "cubic-bezier(0.15, 0.5, 0.25, 1)";
+
 async function takeOut(paper) {
   if (outPaper) return;
   outPaper = paper;
@@ -102,21 +108,21 @@ async function takeOut(paper) {
   viewerImg.alt = img.alt;
   viewerCaption.replaceChildren(el("span", { textContent: img.alt }), el("span", { className: "hint", textContent: `${touch() ? "tap" : "click"} outside to put it back` }));
   const decoded = viewerImg.decode().catch(() => {});
-  // First it slides up out of the folder, from behind the card, then it's brought to the middle.
   let lift;
   if (!reducedMotion) {
-    lift = paper.animate([{ transform: pulledOut(paper) }], { duration: 280, easing: EASE, fill: "forwards" });
+    lift = paper.animate([{ transform: pulledOut(paper) }], { duration: 220, easing: SPEEDING_UP, fill: "forwards" });
     await lift.finished;
   }
   await decoded;
-  const from = paper.getBoundingClientRect();
   viewer.showModal();
+  if (!reducedMotion) {
+    // From the paper, tilt and all, straightening as it comes.
+    const start = over(paper, viewerFigure.getBoundingClientRect());
+    viewerFigure.animate([{ transform: start }, { transform: "none" }], { duration: 720, easing: SLOWING_DOWN });
+    viewer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, pseudoElement: "::backdrop" });
+  }
   paper.classList.add("out");
   lift?.cancel();
-  if (reducedMotion) return;
-  const to = viewerFigure.getBoundingClientRect();
-  viewerFigure.animate([{ transform: over(from, to), opacity: 0.6 }, { transform: "none", opacity: 1 }], { duration: 420, easing: EASE });
-  viewer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: "::backdrop" });
 }
 
 async function putBack() {
@@ -128,16 +134,15 @@ async function putBack() {
     const out = pulledOut(paper);
     const lift = paper.animate([{ transform: out }], { duration: 1, fill: "forwards" });
     lift.finish();
-    const to = viewerFigure.getBoundingClientRect();
-    const home = over(paper.getBoundingClientRect(), to);
+    const home = over(paper, viewerFigure.getBoundingClientRect());
     paper.classList.remove("out"); // waiting above the folder, under the dimming, to take over
-    viewer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, pseudoElement: "::backdrop", fill: "forwards" });
+    viewer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, pseudoElement: "::backdrop", fill: "forwards" });
     await viewerFigure.animate(
-      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.75 }, { transform: home, opacity: 0 }],
-      { duration: 380, easing: EASE, fill: "forwards" },
+      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.85 }, { transform: home, opacity: 0 }],
+      { duration: 420, easing: SPEEDING_UP, fill: "forwards" },
     ).finished;
     lift.cancel();
-    paper.animate([{ transform: out, offset: 0 }], { duration: 300, easing: EASE });
+    paper.animate([{ transform: out, offset: 0 }], { duration: 360, easing: SLOWING_DOWN });
   }
   viewer.close();
   for (const a of viewer.getAnimations({ subtree: true })) a.cancel(); // drop the held last frames

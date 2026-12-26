@@ -690,7 +690,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       const walls = [];
       const trail = [];
 
-      const speed = () => Math.min(230, 140 + play.score * 4);
+      const speed = () => Math.min(420, 140 + play.score * 4); // three times the start, at 70
       // How far the fish can get in t seconds: sinking from a standstill, or kicking all the way.
       const sinkIn = (t) => {
         const freeFall = sinkMax / gravity; // seconds until it sinks as fast as it can
@@ -705,7 +705,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
         // to spare. (It may pass the last one anywhere in its gap, so half of that counts too.)
         const last = walls.at(-1);
         if (last) {
-          const t = (spacing - NET - fishW) / Math.min(230, speed() + 16);
+          const t = (spacing - NET - fishW) / (speed() + 16);
           const slack = (gap - fishH) / 2;
           lo = Math.max(lo, last.gapTop - 0.8 * CLIMB * t - slack);
           hi = Math.min(hi, last.gapTop + 0.8 * sinkIn(t) + slack);
