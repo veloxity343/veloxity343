@@ -420,6 +420,60 @@ a.card:hover { transform: rotate(-1deg) translateY(-3px); box-shadow: var(--rais
 
 .foot { max-width: 1200px; margin: 0 auto; padding: 0 28px 40px; font-size: 0.76rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; }
 
+/* ---------------------------------------------------------------- chat (chat.js) */
+/* Questodian's quick roll, for messages: a mustard key in the corner that opens a small panel. */
+.chat { position: fixed; right: 20px; bottom: 20px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.chat > * { pointer-events: auto; }
+.chat [hidden] { display: none; }
+.chat-fab {
+  position: relative; z-index: 1; /* the panel tucks in behind it */
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--mark); color: var(--ink); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35), inset 0 1.5px 1px #ffeeb0, inset 0 -1.5px 1px #a8831c;
+  transition: transform 0.35s var(--ease), background-color 0.25s var(--ease);
+}
+.chat-fab svg { width: 25px; height: 25px; }
+.chat-fab[aria-expanded="true"] { transform: rotate(-20deg); }
+@media (hover: hover) {
+  .chat-fab:hover { background: var(--action); }
+  .chat-fab[aria-expanded="false"]:hover { transform: rotate(-6deg); }
+}
+.chat-panel {
+  width: min(360px, calc(100vw - 32px)); max-height: calc(100dvh - 100px); overflow-y: auto; padding: 14px;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--raised), var(--lift);
+}
+.chat-panel [hidden] { display: none; }
+.chat-head { display: flex; align-items: center; margin-bottom: 6px; }
+.chat-head strong { flex: 1; }
+.chat-head .icon-btn { margin: -6px 0; }
+.chat-head .icon-btn:last-child { margin-right: -6px; }
+.shrink-icon, .chat-viewer .grow-icon { display: none; }
+.chat-viewer .shrink-icon { display: inline; }
+/* In the middle of the screen: wider, with the message box taking up the extra height. */
+.chat-viewer .chat-panel { display: flex; flex-direction: column; width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; }
+.chat-viewer form { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.chat-viewer .field, .chat-viewer form .btn { flex: none; }
+.chat-viewer .field:has(textarea) { flex: 1 1 auto; min-height: 7.4em; } /* on a very short screen the panel scrolls instead */
+.chat-viewer .field textarea { flex: 1 1 14em; min-height: 5em; resize: none; }
+.field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.field > span { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: -0.02em; }
+.field input, .field textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid transparent; border-radius: 7px; background: var(--well); box-shadow: var(--pressed);
+  color: inherit; font: 0.9rem/1.45 var(--mono);
+}
+.field textarea { display: block; resize: vertical; min-height: 5em; }
+.field ::placeholder { color: var(--muted); opacity: 1; }
+.field input:focus, .field textarea:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+@media (hover: none) { .field input, .field textarea { font-size: 16px; } } /* any smaller and an iPhone zooms in on it */
+.chat-panel form .btn { width: 100%; }
+.chat-panel .btn:disabled { opacity: 0.6; cursor: default; }
+.chat-sent { padding: 14px 0 4px; text-align: center; }
+.chat-sent .hand { margin: 0 0 12px; transform: rotate(-3deg); }
+.chat-status { margin: 10px 0 0; font-size: 0.88rem; text-align: center; }
+.chat-status:empty { margin: 0; }
+.chat-status.bad { color: var(--bad); }
+@media (max-width: 860px) { .chat { right: 16px; bottom: 16px; } }
+@media (prefers-reduced-motion: reduce) { .chat-fab { transition: none; } }
+
 /* ---------------------------------------------------------------- full-screen terminal */
 body.full { height: 100dvh; display: flex; flex-direction: column; }
 .full-main { flex: 1; min-height: 0; display: flex; justify-content: center; padding: 18px; }

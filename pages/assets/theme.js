@@ -1,5 +1,7 @@
 // The light/dark switch in the top bar. The page's <head> applies the saved choice (light if
 // none) before anything is drawn; this only handles the button.
+import { remember } from "./utils.js";
+
 const root = document.documentElement;
 
 function show() {
@@ -15,7 +17,7 @@ for (const b of document.querySelectorAll("[data-theme-toggle]")) {
   b.addEventListener("click", () => {
     const next = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = next;
-    try { localStorage.setItem("theme", next); } catch {}
+    remember("theme", next);
     show();
   });
 }

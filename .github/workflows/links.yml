@@ -23,13 +23,14 @@ jobs:
           # Links starting with / (like the README's /img/wave.gif) are files in this repo. The
           # not-found page's links are paths on the live site instead, and the other pages cover
           # the same ones. LinkedIn turns automated visitors away (status 999), so that counts
-          # as fine.
+          # as fine. The chat form's address only takes messages, not visits.
           args: >-
             --no-progress
             --max-retries 3
             --accept 200..=299,429,999
             --root-dir ${{ github.workspace }}
             --exclude-path pages/404.html
+            --exclude ^https://api\.web3forms\.com/
             README.md
             'pages/**/*.html'
             'pages/assets/*.js'
