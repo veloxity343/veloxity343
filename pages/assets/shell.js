@@ -691,9 +691,26 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       const trail = [];
 
       const speed = () => Math.min(230, 140 + play.score * 4);
+      // How far the fish can get in t seconds: sinking from a standstill, or kicking all the way.
+      const sinkIn = (t) => {
+        const freeFall = sinkMax / gravity; // seconds until it sinks as fast as it can
+        return t < freeFall ? (gravity * t * t) / 2 : (sinkMax * freeFall) / 2 + sinkMax * (t - freeFall);
+      };
+      const CLIMB = 110; // px/s, kicking as often as it's worth
       function addWall(x) {
         const margin = PX * 6;
-        const gapTop = Math.round((margin + Math.random() * (floor - gap - margin * 2)) / PX) * PX;
+        let lo = margin;
+        let hi = floor - gap - margin;
+        // Never a gap the fish can't reach from the last one in the time between them, with room
+        // to spare. (It may pass the last one anywhere in its gap, so half of that counts too.)
+        const last = walls.at(-1);
+        if (last) {
+          const t = (spacing - NET - fishW) / Math.min(230, speed() + 16);
+          const slack = (gap - fishH) / 2;
+          lo = Math.max(lo, last.gapTop - 0.8 * CLIMB * t - slack);
+          hi = Math.min(hi, last.gapTop + 0.8 * sinkIn(t) + slack);
+        }
+        const gapTop = Math.round((lo + Math.random() * (hi - lo)) / PX) * PX;
         // The seaweed: four strands spread across the net's width, the tallest reaching the gap,
         // each swaying on its own. (Only three art pixels between them: no way through.)
         const tallest = Math.ceil((floor + 2 - gapTop - gap) / PX);
