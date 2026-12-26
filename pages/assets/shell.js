@@ -1,4 +1,4 @@
-// A tiny pretend shell about Ryan, for the portfolio (embedded) and /aboutme/ (full screen).
+// A tiny pretend shell about me, for the portfolio (embedded) and /aboutme/ (full screen).
 // Everything it knows comes from content.js, which the deploy workflow copies from
 // widgets/terminal-content.mjs (the same file the README terminal widget types out).
 //
@@ -9,11 +9,12 @@
 //   ~/.dive  ~/.snake   (hidden games: `ls -a` shows them)
 
 import * as content from "./content.js";
+import { el, makeCanvas, onSwipe, recall, reducedMotion, remember, sleep, touchScreen, whenSeen } from "./utils.js";
 
 const { prompt: who, session, about, projects, curriculum, contact } = content;
 const HOME = ["home", who.user];
 const linkTo = (name) => contact.links.find((l) => l.name === name);
-/** Ryan's GitHub profile, from content.js: where the red button goes. */
+/** My GitHub profile, from content.js: where the red button goes. */
 export const profileUrl = linkTo("github").url;
 
 // The prompt's placeholder: the longest of these that fits (an input can't wrap it).
@@ -82,43 +83,27 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   //   { text, cls, href: url } a link (in a new tab, or this one with here: true)
   function render(piece) {
     if (typeof piece === "string") return document.createTextNode(piece);
-    let el;
+    const { text, cls = "" } = piece;
     if (piece.href) {
-      el = document.createElement("a");
-      el.href = piece.href;
-      if (!piece.here) {
-        el.target = "_blank";
-        el.rel = "noopener";
-      }
-      el.className = `link ${piece.cls ?? ""}`;
-    } else if (piece.run) {
-      el = document.createElement("button");
-      el.type = "button";
-      el.className = `run ${piece.cls ?? ""}`;
-      el.title = `Run: ${piece.run}`;
-      el.addEventListener("click", (e) => {
-        e.stopPropagation();
-        execute(piece.run);
-      });
-    } else {
-      el = document.createElement("span");
-      if (piece.cls) el.className = piece.cls;
+      const place = piece.here ? {} : { target: "_blank", rel: "noopener" };
+      return el("a", { href: piece.href, className: `link ${cls}`, ...place }, text);
     }
-    el.textContent = piece.text;
-    return el;
+    if (!piece.run) return el("span", cls ? { className: cls } : {}, text);
+    const button = el("button", { type: "button", className: `run ${cls}`, title: `Run: ${piece.run}` }, text);
+    button.addEventListener("click", (e) => {
+      e.stopPropagation();
+      execute(piece.run);
+    });
+    return button;
   }
 
   function print(...pieces) {
-    const div = document.createElement("div");
-    for (const p of pieces) div.append(render(p));
-    output.append(div);
+    output.append(el("div", {}, ...pieces.map(render)));
   }
   const blank = () => print("");
   // Puts an element (a picture, a game board) on its own line.
-  function printElement(el) {
-    const div = document.createElement("div");
-    div.className = "term-media";
-    div.append(el);
+  function printElement(node) {
+    const div = el("div", { className: "term-media" }, node);
     output.append(div);
     return div;
   }
@@ -442,27 +427,21 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       // and nothing from before peeks out above it.)
       Math.floor(screen.clientHeight - parseFloat(style.paddingBottom) - 3 * line - MEDIA_PADDING),
     );
-    const canvas = document.createElement("canvas");
-    const ratio = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    const { canvas, ctx } = makeCanvas(width, height);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     canvas.className = "term-game";
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", `${name} game`);
-    const ctx = canvas.getContext("2d");
-    ctx.scale(ratio, ratio);
 
-    const status = document.createElement("div");
+    const status = el("div");
     output.append(status);
     printElement(canvas);
-    const result = document.createElement("div");
+    const result = el("div");
     output.append(result);
 
     const key = `${name}-best`;
-    let best = 0;
-    try { best = Number(localStorage.getItem(key)) || 0; } catch {}
+    let best = Number(recall(key)) || 0;
     const play = create({ ctx, width, height });
     let shown = null;
     const showStatus = (note) => {
@@ -495,20 +474,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     };
 
     // A tap or click is "tap" straight away; a swipe is a direction.
-    let touch = null;
-    canvas.style.touchAction = "none";
-    canvas.addEventListener("pointerdown", (e) => {
-      touch = [e.clientX, e.clientY];
-      send("tap");
-    });
-    canvas.addEventListener("pointerup", (e) => {
-      if (!touch) return;
-      const dx = e.clientX - touch[0];
-      const dy = e.clientY - touch[1];
-      touch = null;
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 16) return;
-      send(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
-    });
+    onSwipe(canvas, { tap: () => send("tap"), swipe: send });
 
     let last = null;
     let frame;
@@ -539,7 +505,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       showStatus(how === "quit" ? "quit" : "game over");
       if (record) {
         best = play.score;
-        try { localStorage.setItem(key, String(best)); } catch {}
+        remember(key, best);
       }
       result.replaceChildren(
         render(record ? { text: `New best: ${play.score}! `, cls: "ok" } : { text: `Score ${play.score}. `, cls: "dim" }),
@@ -590,12 +556,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       };
       const centre = (c) => c * PITCH + PITCH / 2;
       // The empty board, drawn once.
-      const ratio = ctx.getTransform().a;
-      const board = document.createElement("canvas");
-      board.width = ctx.canvas.width;
-      board.height = ctx.canvas.height;
-      const b = board.getContext("2d");
-      b.scale(ratio, ratio);
+      const { canvas: board, ctx: b } = makeCanvas(width, height);
       for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) square(b, centre(x), centre(y), CELL, "#22201d");
 
       function placeFood() {
@@ -963,9 +924,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
   // ---------- Quick commands ----------
   for (const cmd of ["help", "whoami", "about", "ls ~/projects", "stack", "contact", "clear"]) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = cmd;
+    const b = el("button", { type: "button", textContent: cmd });
     b.addEventListener("click", () => execute(cmd));
     chips.append(b);
   }
@@ -1014,21 +973,11 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   print("Type ", { text: "help", cls: "ok", run: "help" }, " to see what you can do, or click any ", { text: "dotted", cls: "run" }, " text to run it.");
   blank();
   if (autofocus) input.focus({ preventScroll: true });
-  if (startWhenSeen && "IntersectionObserver" in window) {
-    const seen = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        seen.disconnect();
-        start();
-      }
-    }, { threshold: 0.4 });
-    seen.observe(root);
-  } else start();
+  if (startWhenSeen) whenSeen(root, start, 0.4);
+  else start();
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MEDIA_PADDING = 10; // .term-media's padding, top and bottom, in site.css
-const touchScreen = () => window.matchMedia("(hover: none)").matches;
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---------- The red, yellow and green buttons ----------
 // Each button's name, and the animation it plays before leaving (its class in site.css, and how
@@ -1046,9 +995,7 @@ const morphsBetweenPages = "onpageswap" in window && CSS.supports("view-transiti
 function windowButtons(root, lights) {
   return LIGHTS.map((light) => {
     const spec = lights[light.kind];
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `light light-${light.kind}`;
+    const b = el("button", { type: "button", className: `light light-${light.kind}` });
     b.setAttribute("aria-label", spec?.label ?? light.name);
     // One with nowhere to go does nothing (and site.css greys it out on hover).
     if (!spec?.href) {

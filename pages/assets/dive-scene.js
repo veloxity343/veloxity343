@@ -3,6 +3,8 @@
 // moving the same way. Things are laid out with the strip's own random numbers, so the seabed
 // repeats the strip's, tile after tile, as it scrolls by.
 
+import { makeCanvas } from "./utils.js";
+
 export const PX = 3; // one art pixel
 export const SAND_HEIGHT = 14;
 const TILE = 840; // the strip's width: the seabed, rays and glints repeat every TILE pixels
@@ -49,15 +51,6 @@ export function sprite(ctx, art, x, y, palette = PALETTE) {
   });
 }
 
-function offscreen(width, height, ratio) {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(width * ratio);
-  canvas.height = Math.ceil(height * ratio);
-  const ctx = canvas.getContext("2d");
-  ctx.scale(ratio, ratio);
-  return { canvas, ctx, width, height };
-}
-
 /**
  * The scene for a board `width` × `height` (CSS pixels; `ratio` device pixels each).
  * draw*(ctx, t, scroll): t is seconds, scroll how far the seabed has moved left.
@@ -82,7 +75,7 @@ export function createScene(width, height, ratio) {
     const sine = (c, period, phase) => Math.sin((2 * Math.PI * c * PX) / period + phase);
     const make = (period, edge, seconds, start, reverse, heaveSeconds, heaveStart) => {
       // Drawn once, a period wider than the board, so it can glide by a period and loop.
-      const img = offscreen(width + period, floor + HEAVE * 3, ratio);
+      const img = makeCanvas(width + period, floor + HEAVE * 3, ratio);
       img.ctx.fillStyle = WATER[i];
       for (let c = 0; c * PX < img.width; c++) {
         const y = edge(c);
@@ -100,7 +93,7 @@ export function createScene(width, height, ratio) {
   }
 
   // ---------- Surface: patches of light drifting slowly, and glints twinkling under it ----------
-  const surface = offscreen(width + WAVE, PX * 2, ratio);
+  const surface = makeCanvas(width + WAVE, PX * 2, ratio);
   surface.ctx.fillStyle = "#7fd6f5";
   for (let c = 0; c * PX < surface.width; c++) {
     const a = (2 * Math.PI * c * PX) / WAVE;
@@ -126,7 +119,7 @@ export function createScene(width, height, ratio) {
     const drift = (24 + rnd() * 20) / STRIP_SAND;
     // Its middle, its outer pixel each side (gone when narrow), one more each side (when wide).
     const reach = Math.ceil(drift * floor) + w * PX + PX * 4;
-    const parts = ["core", "edges", "fringe"].map(() => offscreen(reach, floor, ratio));
+    const parts = ["core", "edges", "fringe"].map(() => makeCanvas(reach, floor, ratio));
     for (let r = 0; r * PX < floor; r++) {
       const y = r * PX;
       const left = Math.round((drift * y) / PX) * PX + PX * 2;
@@ -150,7 +143,7 @@ export function createScene(width, height, ratio) {
 
   // ---------- Seabed: sand, rocks, coral and seaweed, one strip's worth per tile ----------
   const bedTop = floor - 12 * PX; // room for the tallest seaweed above the sand
-  const bed = offscreen(TILE, height - bedTop, ratio);
+  const bed = makeCanvas(TILE, height - bedTop, ratio);
   bed.ctx.fillStyle = "#c9a96e";
   bed.ctx.fillRect(0, floor - bedTop, TILE, SAND_HEIGHT);
   bed.ctx.fillStyle = "#ddc28d";

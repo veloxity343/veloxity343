@@ -6,10 +6,9 @@
 // screen while it slides: on a phone the curriculum list goes below it instead, and on a window
 // too short even for that, the projects stay a plain list.
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+import { clamp, reducedMotion, sleep } from "./utils.js";
 
-if (!calm.matches) {
+if (!reducedMotion) {
   document.documentElement.classList.add("motion");
 
   // ---------- Coming on screen, and going ----------
@@ -43,7 +42,7 @@ if (!calm.matches) {
   // width first (a slow font is given up on after a while).
   let fontIn = false;
   const show = (s) => s.pieces.forEach((node) => node.classList.toggle("in", s.showing && fontIn));
-  const fonts = Promise.race([document.fonts.load('800 1em "Archivo Display"'), new Promise((r) => setTimeout(r, 2500))]);
+  const fonts = Promise.race([document.fonts.load('800 1em "Archivo Display"'), sleep(2500)]);
   fonts.catch(() => {}).finally(() => {
     fontIn = true;
     requestAnimationFrame(() => sections.forEach(show));

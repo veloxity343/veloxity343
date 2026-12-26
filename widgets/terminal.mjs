@@ -117,5 +117,5 @@ export function renderTerminal({ prompt, session }) {
     `<g class="h" style="animation-delay:${cursor[0][0]}ms"><g class="cur" style="transform:translate(${n(PAD + c0 * CHAR_W)}px,${n(baseline(l0) - FONT + 2)}px)">` +
     `<rect class="blink" width="${CHAR_W}" height="${FONT + 2}" fill="#c9d1d9" opacity="0.85"/></g></g>`;
 
-  return svgDoc(WIDTH, height, css.join(""), body, "Terminal introducing Ryan Cheong: whoami, projects and tech stack");
+  return svgDoc(WIDTH, height, css.join(""), body, "Terminal typing out whoami, projects and tech stack");
 }
