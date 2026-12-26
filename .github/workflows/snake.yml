@@ -8,12 +8,13 @@ on:
   # allows to manually run the job at any time
   workflow_dispatch:
 
-  # run when the generator changes
+  # run when a generator changes
   push:
     branches:
       - main
     paths:
       - "snake/**"
+      - "widgets/**"
       - ".github/workflows/snake.yml"
 
 jobs:
@@ -29,26 +30,43 @@ jobs:
       # builds dist/snake.svg and dist/snake-dark.svg
       - name: generate snake
         run: node snake/generate.mjs ${{ github.repository_owner }} dist
+        # if GitHub's API is down, still publish the other widgets
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # adds the new SVGs to the output branch (the README loads them from there),
-      # keeping the files already on it, such as the old Platane/snk snake
+      # builds dist/terminal.svg, dive.svg, stats.svg and stats-dark.svg
+      - name: generate widgets
+        run: node widgets/generate.mjs dist
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Puts the new SVGs on the output branch (the README loads them from there).
+      # Files already on it are kept, such as the old Platane/snk snake, but the
+      # branch is squashed to a single commit so daily runs don't pile up history.
       - name: push to the output branch
         run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/output-index"
           if git fetch -q --depth 1 origin output; then
-            git worktree add -q -B output out FETCH_HEAD
+            old_tree=$(git rev-parse 'FETCH_HEAD^{tree}')
+            git read-tree FETCH_HEAD
           else
-            git worktree add -q --orphan -b output out
+            old_tree=none
+            git read-tree --empty
           fi
-          cp dist/*.svg out/
-          cd out
-          git add .
-          if git diff --cached --quiet; then
+          for file in dist/*.svg; do
+            blob=$(git hash-object -w "$file")
+            git update-index --add --cacheinfo "100644,$blob,$(basename "$file")"
+          done
+          tree=$(git write-tree)
+          if [ "$tree" = "$old_tree" ]; then
             echo "No changes"
             exit 0
           fi
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Update snake animation"
-          git push -q origin output
+          commit=$(git commit-tree "$tree" -m "Update README animations")
+          git push -q -f origin "$commit:refs/heads/output"
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
