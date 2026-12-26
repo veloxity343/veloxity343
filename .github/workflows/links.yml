@@ -1,0 +1,39 @@
+name: check links
+
+# Once a week, checks every link in the README, the portfolio pages and the text they share.
+# If one is broken the run fails, and GitHub emails the repo owner about it.
+
+on:
+  schedule:
+    - cron: "0 21 * * 0" # Monday morning in Melbourne
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          # Links starting with / (like the README's /img/wave.gif) are files in this repo. The
+          # not-found page's links are paths on the live site instead, and the other pages cover
+          # the same ones. LinkedIn turns automated visitors away (status 999), so that counts
+          # as fine.
+          args: >-
+            --no-progress
+            --max-retries 3
+            --accept 200..=299,429,999
+            --root-dir ${{ github.workspace }}
+            --exclude-path pages/404.html
+            README.md
+            'pages/**/*.html'
+            'pages/assets/*.js'
+            widgets/terminal-content.mjs
+          fail: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
