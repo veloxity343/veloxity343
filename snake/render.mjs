@@ -8,6 +8,11 @@
 // - Each segment sits in a wrapper that switches it on once the snake is long
 //   enough to have it, and off when the snake dies.
 // - A dead snake is drawn as a separate, still copy that blinks, then vanishes.
+// - The finale: once every cell is eaten, the snake blinks and vanishes, then a
+//   snake runs along each row (even rows from the left, odd from the right, a
+//   beat apart), putting each cell's colour back as it passes and emptying the
+//   progress bar. They leave the grid as it was at the start, so the loop is
+//   seamless.
 
 export const PALETTES = {
   light: {
@@ -30,11 +35,25 @@ const CELL = 12; // cell size
 const segmentSize = (k) => 6.5 + 7.9 * 0.8 ** k; // head 14.4, shrinking toward the tail
 const n = (v) => +v.toFixed(2);
 
-export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = {}) {
+export function renderSvg(
+  grid,
+  plan,
+  palette,
+  { stepMs = 100, winBlink = 8, lapLength = 5, lapSpeed = 2, rowStagger = 1.5, endHold = 6 } = {},
+) {
   const { path, eats, lives, deaths, initialLength } = plan;
   const W = grid.length;
   const lastStep = path.length - 1;
-  const totalSteps = path.length + endHold;
+
+  // --- Finale timing (in steps; lap snakes move lapSpeed cells per step). ---
+  const lapStart = lastStep + 1 + winBlink + 2;
+  const perCell = 1 / lapSpeed;
+  const rowStart = (y) => lapStart + y * rowStagger; // when row y's head reaches the first cell
+  const fromLeft = (y) => y % 2 === 0;
+  // When the lap snake's head reaches cell (x, y), which is when it's coloured again.
+  const refillAt = (x, y) => rowStart(y) + (fromLeft(y) ? x : W - 1 - x) * perCell;
+  const lapEnd = rowStart(6) + (W - 1 + lapLength) * perCell + 1;
+  const totalSteps = Math.ceil(lapEnd + endHold);
   const duration = totalSteps * stepMs;
   const pct = (step) => `${n((Math.max(0, Math.min(step, totalSteps)) / totalSteps) * 100)}%`;
 
@@ -67,7 +86,7 @@ export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = 
       }
       const id = `c${(cellId++).toString(36)}`;
       css.push(
-        `@keyframes ${id}{0%{fill:var(--c${level})}${pct(step)},100%{fill:var(--ce)}}`,
+        `@keyframes ${id}{0%{fill:var(--c${level})}${pct(step)}{fill:var(--ce)}${pct(refillAt(x, y))},100%{fill:var(--c${level})}}`,
         `.${id}{fill:var(--c${level});animation-name:${id}}`,
       );
       body.push(`<rect class="c ${id}" ${attrs}/>`);
@@ -79,6 +98,9 @@ export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = 
   const barWidth = W * PITCH;
   const counts = [0, 0, 0, 0, 0];
   for (const e of eats) counts[e.level]++;
+  // The finale empties the bar as one piece, from its right end: after the i-th
+  // cell is coloured again, (total - i) / total of it is left.
+  const refills = eats.map((e) => refillAt(e.x, e.y)).sort((a, b) => a - b);
   let offset = 0;
   for (let level = 1; level <= 4; level++) {
     if (!counts[level]) continue;
@@ -90,7 +112,16 @@ export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = 
       eaten++;
       frames.push(`${pct(e.step)}{transform:scale(${n(eaten / counts[level])},1)}`);
     }
-    frames.push("100%{transform:scale(1,1)}");
+    // This strip's share of the bar, and how much of it is left as the bar empties.
+    const from = offset / barWidth;
+    const to = (offset + width) / barWidth;
+    let shown = 1;
+    refills.forEach((t, i) => {
+      const left = 1 - (i + 1) / eats.length;
+      const scale = n(Math.min(1, Math.max(0, (left - from) / (to - from))));
+      if (scale !== shown) frames.push(`${pct(t)}{transform:scale(${(shown = scale)},1)}`);
+    });
+    frames.push("100%{transform:scale(0,1)}");
     const id = `u${level}`;
     css.push(
       `@keyframes ${id}{${frames.join("")}}`,
@@ -159,14 +190,46 @@ export function renderSvg(grid, plan, palette, { stepMs = 100, endHold = 20 } = 
     frames.push(`${pct(respawn)}{opacity:0}`, "100%{opacity:0}");
     still(`d${i}`, death.body, frames);
   });
-  still("dz", plan.finalBody, ["0%{opacity:0}", `${pct(lastStep + 1)}{opacity:1}`, "100%{opacity:1}"]);
+  // Every cell eaten: the snake blinks as if it died, then vanishes.
+  const win = ["0%{opacity:0}"];
+  for (let s = lastStep + 1; s < lastStep + 1 + winBlink; s += 2) win.push(`${pct(s)}{opacity:1}`, `${pct(s + 1)}{opacity:0.25}`);
+  win.push(`${pct(lastStep + 1 + winBlink)}{opacity:0}`, "100%{opacity:0}");
+  still("dz", plan.finalBody, win);
 
+  // --- The lap of honour: one snake per row, out of one edge and into the other. ---
+  const lap = [];
+  for (let y = 0; y < 7; y++) {
+    const id = `r${y}`;
+    // Head from just outside the grid to where its tail has left it.
+    const x0 = fromLeft(y) ? -1 : W;
+    const x1 = fromLeft(y) ? W - 1 + lapLength : -lapLength;
+    const t0 = rowStart(y) - perCell;
+    const t1 = rowStart(y) + (W - 1 + lapLength) * perCell;
+    const at = (x) => `transform:translate(${x * PITCH}px,${y * PITCH}px)`;
+    css.push(
+      `@keyframes ${id}{0%,${pct(t0)}{${at(x0)}}${pct(t1)},100%{${at(x1)}}}`,
+      `@keyframes v${id}{0%{opacity:0}${pct(t0)}{opacity:1}${pct(t1 + 1)}{opacity:0}100%{opacity:0}}`,
+      `.v${id}{animation-name:v${id}}`,
+      `.${id}{animation:${id} ${duration}ms linear infinite}`,
+    );
+    const segs = [];
+    for (let k = lapLength - 1; k >= 0; k--) {
+      const size = segmentSize(k);
+      const o = n((PITCH - size) / 2);
+      segs.push(
+        `<rect class="s ${id}" style="animation-delay:${n(k * perCell * stepMs)}ms" x="${o}" y="${o}" width="${n(size)}" height="${n(size)}" rx="${n(size / 3.2)}"/>`,
+      );
+    }
+    lap.push(`<g class="v v${id}">${segs.join("")}</g>`);
+  }
   const width = W * PITCH + 2 * PITCH;
   return (
     `<svg viewBox="-16 -32 ${width} 192" width="${width}" height="192" xmlns="http://www.w3.org/2000/svg">` +
     `<style>${css.join("")}</style>` +
     body.join("") +
     segments.reverse().join("") + // head drawn last, on top
+    `<clipPath id="grid"><rect x="0" y="0" width="${W * PITCH}" height="${7 * PITCH}"/></clipPath>` +
+    `<g clip-path="url(#grid)">${lap.join("")}</g>` +
     `</svg>`
   );
 }

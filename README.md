@@ -122,11 +122,3 @@ Open to software, systems, data and DevOps roles, in Melbourne or beyond. Messag
   <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake.svg">
 </picture>
 </a>
-
-<!--
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake.svg">
-  <img alt="Animation of a snake eating Ryan's GitHub contribution grid" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/github-contribution-grid-snake.svg">
-</picture>
-//-->

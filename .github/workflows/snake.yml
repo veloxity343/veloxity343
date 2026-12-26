@@ -42,14 +42,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Puts the new SVGs on the output branch (the README loads them from there).
-      # Files already on it are kept, such as the old Platane/snk snake, but the
-      # branch is squashed to a single commit so daily runs don't pile up history.
+      # Yesterday's copy of a file this workflow makes is kept if today's run
+      # couldn't make it (a widget that failed); anything else on the branch is
+      # dropped. The branch is squashed to a single commit so daily runs don't
+      # pile up history.
       - name: push to the output branch
         run: |
           export GIT_INDEX_FILE="$RUNNER_TEMP/output-index"
           if git fetch -q --depth 1 origin output; then
             old_tree=$(git rev-parse 'FETCH_HEAD^{tree}')
             git read-tree FETCH_HEAD
+            ours="snake.svg snake-dark.svg terminal.svg dive.svg stats.svg stats-dark.svg"
+            for file in $(git ls-files); do
+              case " $ours " in *" $file "*) ;; *) git update-index --force-remove "$file" ;; esac
+            done
           else
             old_tree=none
             git read-tree --empty

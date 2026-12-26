@@ -1,8 +1,9 @@
 // Plans the snake's route over the contribution grid.
 //
 // Rules:
-// - The snake moves one cell per step, up/down/left/right. It may also use a
-//   one-cell border around the grid.
+// - The snake moves one cell per step, up/down/left/right, and only within the
+//   grid. Each life starts in the top-left corner, three segments long, the
+//   body coming out of that corner behind the head.
 // - Entering a coloured cell eats it, and the snake grows by one segment.
 // - It eats strictly by colour, lightest level first: darker cells are walls
 //   until every lighter cell is gone. (Only if a light cell is completely
@@ -12,9 +13,10 @@
 // - It always heads straight for the nearest cell it's due to eat, steering
 //   around its own body (allowing for the body moving out of the way as it
 //   goes). It doesn't plan further ahead than that, so it can box itself in.
-// - If its body blocks every way to the food, it goes for the food anyway,
-//   crashes into itself and dies, like in the snake game. After a short pause
-//   it slides back in from the start, small again, and carries on with the
+// - If its body blocks every way to the food, it goes for the food anyway and
+//   may crash into itself and die, like in the snake game. (It never eats a
+//   darker cell to get out of its own way.) After a short pause
+//   it comes back in the top-left corner, small again, and carries on with the
 //   cells that are left.
 
 const DIRS = [
@@ -26,16 +28,14 @@ const DIRS = [
 const DARKER_PENALTY = 10; // cost per level of cutting through a darker cell, when unavoidable
 const TURN_COST = 0.01; // breaks ties between equally long routes in favour of fewer turns
 
-export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
+export function planRoute(grid, { initialLength = 3, deathPause = 8 } = {}) {
   const W = grid.length;
   const H = 7;
-  // Board coordinates include a one-cell border: x in [-1, W], y in [-1, H].
-  const BW = W + 2;
-  const BH = H + 2;
-  const inBoard = (x, y) => x >= -1 && x <= W && y >= -1 && y <= H;
-  const key = (x, y) => (y + 1) * BW + (x + 1);
-  const pos = (k) => ({ x: (k % BW) - 1, y: Math.floor(k / BW) - 1 });
-  const OFF = -1; // key for a segment that is off the board (during the lead-in)
+  const inBoard = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
+  const key = (x, y) => y * W + x;
+  const pos = (k) => ({ x: k % W, y: Math.floor(k / W) });
+  const CORNER = key(0, 0);
+  const OFF = -1; // key for a segment still to come out of the corner
 
   // Uneaten coloured cells: key -> level.
   const food = new Map();
@@ -43,25 +43,27 @@ export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
     for (let y = 0; y < H; y++) if (grid[x][y] > 0) food.set(key(x, y), grid[x][y]);
   const total = food.size;
 
-  // path[step] is the head's position at each step. A new life starts with a
-  // lead-in: the snake slides in from off-screen along the top border.
+  // path[step] is the head's position at each step.
   const path = [];
   const lives = []; // { start, end }: path steps covered by each life
   const deaths = []; // { step, body: [{x, y}] } where and how it died
+  const eats = [];
   let body;
+  // A new life: the head in the top-left corner, the rest of the body still to
+  // come out of it (each segment follows the head's route, so it appears there
+  // a step later). If the corner is a cell that's due to be eaten, it's eaten.
   function spawn() {
     const start = path.length;
-    for (let i = initialLength - 1; i >= 0; i--) path.push({ x: -1 - i, y: -1 });
-    // body[0] is the head. Off-board segments get the OFF key.
-    body = path
-      .slice(start)
-      .reverse()
-      .map((p) => (inBoard(p.x, p.y) ? key(p.x, p.y) : OFF));
+    path.push(pos(CORNER));
+    body = [CORNER, ...Array(initialLength - 1).fill(OFF)];
     lives.push({ start, end: null });
+    const level = food.get(CORNER);
+    if (level !== undefined && level === currentLevel()) {
+      food.delete(CORNER);
+      body.push(OFF);
+      eats.push({ ...pos(CORNER), level, step: start });
+    }
   }
-  spawn();
-
-  const eats = [];
 
   const neighbours = (k) => {
     const { x, y } = pos(k);
@@ -76,7 +78,7 @@ export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
     const q = pos(b);
     return DIRS.findIndex(([dx, dy]) => p.x + dx === q.x && p.y + dy === q.y);
   };
-  // The way the snake is facing. During the lead-in it is moving right.
+  // The way the snake is facing. Coming out of the corner, it faces right.
   const heading = (b) => (b[1] === OFF || b[1] === undefined ? 0 : direction(b[1], b[0]));
 
   const currentLevel = () => {
@@ -84,6 +86,8 @@ export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
     for (const lv of food.values()) if (lv < min) min = lv;
     return min;
   };
+
+  spawn();
 
   // A darker cell that isn't due to be eaten yet.
   const isWall = (k, level) => (food.get(k) ?? 0) > level;
@@ -150,9 +154,10 @@ export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
     const route =
       // Around its body, without touching darker cells...
       findRoute(body, food, level) ??
-      // ...through a darker cell if the lighter ones are walled in by them...
+      // ...or, if only its body is in the way, at the food anyway, risking a crash...
+      findRoute(body, food, level, { ignoreBody: true }) ??
+      // ...or, if darker cells wall the lighter ones in, through the cheapest of them.
       findRoute(body, food, level, { strict: false }) ??
-      // ...or, if its body is in the way of everything, straight into itself.
       findRoute(body, food, level, { strict: false, ignoreBody: true });
     return route[0];
   }
@@ -165,8 +170,8 @@ export function planRoute(grid, { initialLength = 4, deathPause = 8 } = {}) {
       const step = path.length - 1;
       lives[lives.length - 1].end = step;
       deaths.push({ step, body: [k, ...body.slice(0, -1)].filter((b) => b !== OFF).map(pos) });
-      // Wait off-screen while the dead snake blinks, then respawn.
-      for (let i = 0; i < deathPause; i++) path.push({ x: -1 - initialLength, y: -1 });
+      // Wait (unseen) while the dead snake blinks, then respawn.
+      for (let i = 0; i < deathPause; i++) path.push(pos(CORNER));
       spawn();
       continue;
     }
