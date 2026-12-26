@@ -2,6 +2,8 @@
 
 <p align="center">
 	Full stack developer based in Melbourne, Australia · Building web apps, desktop tools and systems software
+	<br><br>
+	<b><a href="https://veloxity343.github.io/veloxity343/">Visit my portfolio ↗</a></b>
 </p>
 
 <p align="center">

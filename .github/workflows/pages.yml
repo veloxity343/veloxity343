@@ -40,6 +40,16 @@ jobs:
           cp -r pages/. _site/
           cp widgets/terminal-content.mjs _site/assets/content.js
 
+      # GitHub Pages lets browsers reuse a file for 10 minutes without asking for a newer one.
+      # Tagging every script and stylesheet address with the commit means each deploy gets new
+      # addresses, so a page never runs with an older copy of its scripts.
+      - name: version asset links
+        run: |
+          v="${GITHUB_SHA::8}"
+          find _site \( -name '*.html' -o -name '*.js' \) -print0 |
+            xargs -0 sed -i -E "s#(\"[^\"?]*\.(js|css))\"#\1?v=$v\"#g"
+          grep -rhoE '"[^"]*\.(js|css)\?v=[^"]*"' _site | sort | uniq -c
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
