@@ -1,5 +1,5 @@
 // Scroll motion for the portfolio, the way product pages do it:
-// - things fade and grow into place as they come on screen;
+// - each section's pieces fade and grow into place as it comes on screen, and fade as it goes;
 // - some things move at a different speed from the page as it scrolls (parallax);
 // - in Work, the section holds still while the projects slide past sideways.
 // Nothing here for anyone who asks for less motion. The Work rail only on a screen wide enough
@@ -12,52 +12,58 @@ const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 if (!calm.matches) {
   document.documentElement.classList.add("motion");
 
-  // ---------- Coming on screen ----------
-  // A group's members come in one after another.
-  // The hero's lines come in once the heading font is in, so the name never shows in a stand-in
-  // font of another width first.
-  const intro = [...document.querySelectorAll(".hero-text > *")];
-  intro.forEach((node, i) => {
-    node.classList.add("reveal");
-    node.style.setProperty("--i", i);
+  // ---------- Coming on screen, and going ----------
+  // Every section works the same way: while it holds the middle of the screen its pieces are in,
+  // fading and growing into place one after another; once it moves off the middle (scrolling
+  // either way) they fade out, and they come in again whenever it's back. The middle is a thin
+  // band across the screen, so it's one section at a time: one goes while it's still in sight,
+  // as the next arrives. They come in from the side the section arrives from: scrolling down, it
+  // rises from below, so its bottom row comes in first and the rest follow upward; scrolling up,
+  // its top row first and on down. (Pieces side by side are one row, and come in together.)
+  const PIECES = ".hero-text > *, .page-head, .panel, .cards, .rail-bar, .sub, .mini, .welcome > *";
+  const sections = [...document.querySelectorAll(".hero, .section")].map((section) => {
+    const pieces = [...section.querySelectorAll(PIECES)];
+    pieces.forEach((node) => node.classList.add("reveal"));
+    return { section, pieces, showing: false };
   });
-  document.fonts.load('800 1em "Archivo Display"').finally(() => {
-    requestAnimationFrame(() => intro.forEach((node) => node.classList.add("in")));
-  });
-  setTimeout(() => intro.forEach((node) => node.classList.add("in")), 2500); // the font is slow: show it anyway
-
-  const groups = [
-    [".page-head", null],
-    ["#about .panel", null],
-    [".sub", null],
-    ["#contact .welcome > *", null],
-  ];
-  // The curriculum list comes in all together (one after another) with its title: under the
-  // Work rail it's held still on screen, so its lower rows would never scroll far enough up.
-  const minis = [...document.querySelectorAll("#curriculum > .mini")];
-  const listTitle = document.querySelector("#work .sub");
-  minis.forEach((node, i) => {
-    node.classList.add("reveal");
-    node.style.setProperty("--i", i + 1);
-  });
-  const seen = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        e.target.classList.add("in");
-        if (e.target === listTitle) minis.forEach((node) => node.classList.add("in"));
-        seen.unobserve(e.target);
-      }
-    },
-    { rootMargin: "0px 0px -12% 0px" },
-  );
-  for (const [selector, most] of groups) {
-    [...document.querySelectorAll(selector)].forEach((node, i) => {
-      node.classList.add("reveal");
-      node.style.setProperty("--i", most ? i % most : i % 4);
-      seen.observe(node);
+  // Number the rows, from the top or from the bottom.
+  function order(s, fromBelow) {
+    const tops = s.pieces.map((node) => Math.round(node.getBoundingClientRect().top));
+    const rows = [...new Set(tops)].sort((a, b) => a - b).reduce((list, top) => {
+      if (!list.length || top - list.at(-1) > 12) list.push(top); // within a few pixels: one row
+      return list;
+    }, []);
+    s.pieces.forEach((node, i) => {
+      let row = rows.findLastIndex((top) => tops[i] >= top - 12);
+      if (fromBelow) row = rows.length - 1 - row;
+      node.style.setProperty("--i", Math.min(row, 10));
     });
   }
+  // The hero waits for the heading font, so the name never shows in a stand-in font of another
+  // width first (a slow font is given up on after a while).
+  let fontIn = false;
+  const show = (s) => s.pieces.forEach((node) => node.classList.toggle("in", s.showing && fontIn));
+  const fonts = Promise.race([document.fonts.load('800 1em "Archivo Display"'), new Promise((r) => setTimeout(r, 2500))]);
+  fonts.catch(() => {}).finally(() => {
+    fontIn = true;
+    requestAnimationFrame(() => sections.forEach(show));
+  });
+  const middle = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const s = sections.find((x) => x.section === e.target);
+        if (e.isIntersecting && !s.showing) {
+          // Below the middle, mostly: it's come up from below.
+          const r = e.boundingClientRect;
+          order(s, (r.top + r.bottom) / 2 > innerHeight / 2);
+        }
+        s.showing = e.isIntersecting;
+        show(s);
+      }
+    },
+    { rootMargin: "-45% 0px -45% 0px" },
+  );
+  for (const s of sections) middle.observe(s.section);
 
   // ---------- Work: the projects slide past ----------
   const rail = document.getElementById("work-rail");
@@ -128,7 +134,7 @@ if (!calm.matches) {
   });
 
   // ---------- Parallax ----------
-  // The hero's words drift up slower than the page and fade, as if further away; section titles
+  // The hero's words drift up slower than the page, as if further away; section titles
   // run a touch behind their sections.
   const heroText = document.querySelector(".hero-text");
   const titles = [...document.querySelectorAll(".page-head h2")];
@@ -137,7 +143,6 @@ if (!calm.matches) {
     const hero = heroText.offsetHeight;
     if (y < hero * 1.5) {
       heroText.style.translate = `0 ${y * 0.14}px`;
-      heroText.style.opacity = clamp(1 - y / (hero * 0.75));
     }
     for (const t of titles) {
       const r = t.getBoundingClientRect();
