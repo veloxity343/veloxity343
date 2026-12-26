@@ -16,7 +16,8 @@ const linkTo = (name) => contact.links.find((l) => l.name === name);
 /** Ryan's GitHub profile, from content.js: where the red button goes. */
 export const profileUrl = linkTo("github").url;
 
-const HINT = "try: help · ls projects · contact";
+// The prompt's placeholder: the longest of these that fits (an input can't wrap it).
+const HINTS = ["try: help · ls projects · contact", "try: help · ls projects", "try: help"];
 
 const MARKUP = `
   <div class="term-bar">
@@ -61,7 +62,16 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   const id = "term-" + Math.random().toString(36).slice(2, 8);
   input.id = id;
   promptEl.htmlFor = id;
-  input.placeholder = HINT;
+  const measure = document.createElement("canvas").getContext("2d");
+  const fitHint = () => {
+    const style = getComputedStyle(input);
+    measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    input.placeholder = HINTS.find((h) => measure.measureText(h).width <= room) ?? HINTS.at(-1);
+  };
+  fitHint();
+  new ResizeObserver(fitHint).observe(input);
+  document.fonts.ready.then(fitHint); // the typewriter font is wider than its stand-in
   if (extra) q(".term-extra").append(extra);
   q(".lights").append(...windowButtons(root, lights));
 

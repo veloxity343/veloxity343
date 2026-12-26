@@ -444,7 +444,9 @@ body.full { height: 100dvh; display: flex; flex-direction: column; }
 /* Work: while the visitor scrolls through it, the section holds still on screen and the projects
    slide past sideways. The rail is as tall as the scrolling that takes (motion.js sets it). */
 .rail.pinned .stage {
-  position: sticky; top: var(--topbar); height: calc(100vh - var(--topbar));
+  position: sticky; top: var(--pin-top, var(--topbar)); /* the top bar's height (motion.js measures it) */
+  height: calc(100vh - var(--pin-top, var(--topbar)));
+  height: calc(100svh - var(--pin-top, var(--topbar))); /* with a phone's browser bars showing */
   display: flex; flex-direction: column; justify-content: center;
   /* As wide as the window, so cards slide in from its edge, not the page's. */
   margin-inline: calc(50% - 50vw); padding-inline: var(--rail-pad);
@@ -456,7 +458,7 @@ body.full { height: 100dvh; display: flex; flex-direction: column; }
   margin-top: -64px;
   will-change: transform;
 }
-.rail.pinned .cards > * { flex: none; width: clamp(300px, 27vw, 360px); }
+.rail.pinned .cards > * { flex: none; width: clamp(min(300px, 78vw), 27vw, 360px); } /* on a phone, the next one peeks in */
 .rail.pinned .cards > .folder > .card { height: 100%; box-sizing: border-box; }
 .rail-bar { display: none; }
 .rail.pinned .rail-bar {

@@ -2,11 +2,11 @@
 // - each section's pieces fade and grow into place as it comes on screen, and fade as it goes;
 // - some things move at a different speed from the page as it scrolls (parallax);
 // - in Work, the section holds still while the projects slide past sideways.
-// Nothing here for anyone who asks for less motion. The Work rail only on a screen wide enough
-// for it; on a narrow one the projects stay a plain list.
+// Nothing here for anyone who asks for less motion. The Work rail needs the section to fit on
+// screen while it slides: on a phone the curriculum list goes below it instead, and on a window
+// too short even for that, the projects stay a plain list.
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-const wide = matchMedia("(min-width: 900px)");
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 if (!calm.matches) {
@@ -73,23 +73,32 @@ if (!calm.matches) {
   let distance = 0; // how far the projects slide, and so how much further the rail scrolls
   let x = 0; // where they are now, easing toward where the scrolling says
 
+  const topbar = document.querySelector(".topbar");
+  const list = [stage.querySelector(".sub"), stage.querySelector("#curriculum")]; // the curriculum
+  // Everything in the stage, top to bottom, against the room it has while it's held still.
+  const fits = () => {
+    const kids = [...stage.children];
+    return kids.at(-1).getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top <= stage.clientHeight - 16;
+  };
+
   function layout() {
-    const on = wide.matches;
-    rail.classList.toggle("pinned", on);
+    rail.classList.add("pinned");
     track.style.transform = "";
     rail.style.height = "";
     for (const item of items) item.style.opacity = item.style.scale = "";
-    if (!on) return (distance = 0);
+    // Held just under the top bar, which on a phone wraps onto two lines.
+    stage.style.setProperty("--pin-top", `${topbar.offsetHeight}px`);
     // Line the first card up with the page's left edge, and the last with its right.
     const page = document.querySelector(".page");
-    const inner = page.clientWidth - parseFloat(getComputedStyle(page).paddingLeft) * 2;
-    stage.style.setProperty("--rail-pad", `${Math.max(28, (innerWidth - inner) / 2)}px`);
-    // The curriculum list sits under the rail, so the whole stage has to fit on screen; on a short
-    // window it doesn't, and the projects stay a plain list.
-    const kids = [...stage.children];
-    const tall = kids.at(-1).getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
-    if (tall > stage.clientHeight - 16) {
+    const gutter = parseFloat(getComputedStyle(page).paddingLeft);
+    stage.style.setProperty("--rail-pad", `${Math.max(gutter, (innerWidth - (page.clientWidth - gutter * 2)) / 2)}px`);
+    // The curriculum list under the rail if it all fits on screen, otherwise just after it; and if
+    // even the projects alone don't fit, no rail.
+    stage.append(...list);
+    if (!fits()) rail.after(...list);
+    if (!fits()) {
       rail.classList.remove("pinned");
+      stage.append(...list);
       return (distance = 0);
     }
     distance = Math.max(0, track.scrollWidth - stage.clientWidth + parseFloat(getComputedStyle(stage).paddingLeft) * 2);
@@ -134,16 +143,17 @@ if (!calm.matches) {
   });
 
   // ---------- Parallax ----------
-  // The hero's words drift up slower than the page, as if further away; section titles
-  // run a touch behind their sections.
+  // The hero's words drift up slower than the page, as if further away, where the terminal is
+  // beside them (on a narrow screen it's below them, and they'd drift down under it); section
+  // titles run a touch behind their sections.
   const heroText = document.querySelector(".hero-text");
+  const sideBySide = matchMedia("(min-width: 981px)"); // as .hero's columns in site.css
   const titles = [...document.querySelectorAll(".page-head h2")];
   function drift() {
     const y = scrollY;
     const hero = heroText.offsetHeight;
-    if (y < hero * 1.5) {
-      heroText.style.translate = `0 ${y * 0.14}px`;
-    }
+    if (!sideBySide.matches) heroText.style.translate = "";
+    else if (y < hero * 1.5) heroText.style.translate = `0 ${y * 0.14}px`;
     for (const t of titles) {
       const r = t.getBoundingClientRect();
       t.style.translate = `0 ${((r.top + r.height / 2 - innerHeight / 2) / innerHeight) * 26}px`;
@@ -174,7 +184,6 @@ if (!calm.matches) {
     x = through() * distance;
     kick();
   });
-  wide.addEventListener("change", () => dispatchEvent(new Event("resize")));
   // Fonts change the cards' sizes once they load.
   document.fonts.ready.then(() => dispatchEvent(new Event("resize")));
   layout();
