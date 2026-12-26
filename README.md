@@ -10,6 +10,10 @@
 	<img alt="Open to work: software, systems, data and DevOps roles" src="https://img.shields.io/badge/Open%20to%20work-software%20%C2%B7%20systems%20%C2%B7%20data%20%C2%B7%20DevOps-2ea44f">
 </p>
 
+<p align="center">
+	<img alt="Terminal typing out whoami, Ryan's projects and tech stack" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/terminal.svg" width="720">
+</p>
+
 ## About me
 
 - I build full stack applications in **TypeScript, React, Node.js, Python, Rust and C# / .NET**, and systems software in **C and C++**.
@@ -17,6 +21,8 @@
 - Studying software engineering at **42 Kuala Lumpur** (project-based, peer-reviewed), after an **MSc in Epidemiology** at the University of Melbourne, so I like messy data turned into something useful.
 - Currently building **Detour**, a geospatial trip planner for Victoria on OpenStreetMap data.
 - Off the keyboard: scuba diving (Advanced Open Water) and swimming.
+
+<img alt="Pixel-art fish swimming above a seabed of coral and seaweed" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/dive.svg" width="100%">
 
 ## Featured projects
 
@@ -82,17 +88,17 @@
 ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-D97757?logo=claude&logoColor=white)
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg">
+  <img alt="Ryan's GitHub stats: contributions, streaks, repositories and top languages" src="https://raw.githubusercontent.com/veloxity343/veloxity343/output/stats.svg" width="100%">
+</picture>
+
 ## Get in touch
 
 Hiring for a software engineering, systems, data or DevOps role? I'm based in Melbourne and open to opportunities beyond it, so I'd love to hear from you. The easiest place to start is a message on [LinkedIn](https://www.linkedin.com/in/ryan-cheong-807b90265/), and from there I'm happy to share my resume, email and phone number, or set up a call.
 
 <br>
-
-<p align="center">
-	<a href="https://www.linkedin.com/in/ryan-cheong-807b90265/" rel="nofollow">
-		<img src="/img/wizard.gif?raw=true" alt="Pixel-art wizard casting a fireball, linked to Ryan's LinkedIn" width="700">
-	</a>
-</p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/veloxity343/veloxity343/output/snake-dark.svg">
