@@ -11,12 +11,15 @@ import * as content from "./content.js";
 
 const { prompt: who, session, about, projects, curriculum, contact } = content;
 const HOME = ["home", who.user];
+const linkTo = (name) => contact.links.find((l) => l.name === name);
+/** Ryan's GitHub profile, from content.js: where the red button goes. */
+export const profileUrl = linkTo("github").url;
 
 const HINT = "try: help · ls projects · contact";
 
 const MARKUP = `
   <div class="term-bar">
-    <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="lights"></span>
     <p class="term-title"></p>
     <span class="term-extra"></span>
   </div>
@@ -39,8 +42,10 @@ const MARKUP = `
  *  - startWhenSeen: type the intro only once it's scrolled into view (the portfolio).
  *  - extra: an element for the title bar's right-hand side (an "open full screen" link).
  *  - links: { portfolio } for `exit` and `portfolio`.
+ *  - lights: what the title bar's red, yellow and green buttons do. Each is left out (the button
+ *    does nothing) or { href, label } (animate, then go there).
  */
-export function mountShell(root, { autofocus = false, pageTitle = false, startWhenSeen = false, extra = null, links = {} } = {}) {
+export function mountShell(root, { autofocus = false, pageTitle = false, startWhenSeen = false, extra = null, links = {}, lights = {} } = {}) {
   root.innerHTML = MARKUP;
   const q = (sel) => root.querySelector(sel);
   const screen = q(".term-screen");
@@ -55,6 +60,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   promptEl.htmlFor = id;
   input.placeholder = HINT;
   if (extra) q(".term-extra").append(extra);
+  q(".lights").append(...windowButtons(root, lights));
 
   // ---------- Output ----------
   // A line is a list of pieces. A piece is a string, or
@@ -77,7 +83,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       el.title = `Run: ${piece.run}`;
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        execute(piece.run, { echo: true });
+        execute(piece.run);
       });
     } else {
       el = document.createElement("span");
@@ -132,7 +138,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
   let cwd = [...HOME];
 
-  // Turns a path into a list of names from the root, or null if it's not valid.
+  // Turns a path into a list of names from the root (whether or not it exists).
   function resolve(path = "") {
     let parts;
     if (path === "" || path === "~") parts = [...HOME];
@@ -241,8 +247,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   };
   HIDDEN.nano = HIDDEN.emacs = HIDDEN.vim;
   HIDDEN.hi = HIDDEN.hello;
-  HIDDEN.ll = (args) => ls(args);
-  HIDDEN.dir = (args) => ls(args);
+  HIDDEN.ll = HIDDEN.dir = ls;
 
   function help() {
     print("Commands you can run (click one to try it):");
@@ -300,7 +305,7 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
   function findTarget(name) {
     const lower = name.toLowerCase();
-    const link = contact.links.find((l) => l.name === lower);
+    const link = linkTo(lower);
     if (link) return { label: link.label, url: link.url };
     const p = [...projects, ...curriculum].find((x) => x.name.toLowerCase() === lower);
     if (p) return { label: p.name, url: p.url };
@@ -362,7 +367,8 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
     const back = links.portfolio
       ? [{ text: "the portfolio", run: "portfolio" }, ", "]
       : [];
-    print("Head back to ", ...back, { text: "github.com/veloxity343", href: "https://github.com/veloxity343" }, ", or say hi on ", { text: "LinkedIn", href: contact.links[0].url }, ".");
+    const github = profileUrl;
+    print("Head back to ", ...back, { text: github.replace(/^https:\/\//, ""), href: github }, ", or say hi on ", { text: "LinkedIn", href: linkTo("linkedin").url }, ".");
   }
 
   function portfolio() {
@@ -409,10 +415,10 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
       .filter((words) => words.length);
   }
 
-  async function execute(line, { echo: show = true } = {}) {
+  async function execute(line) {
     if (busy) return;
     busy = true;
-    if (show) print(...promptPieces(), line);
+    print(...promptPieces(), line);
     const trimmed = line.trim();
     if (trimmed) {
       if (history.at(-1) !== trimmed) history.push(trimmed);
@@ -524,16 +530,28 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
   }
 
   // ---------- Start ----------
+  // Types `text` at the prompt and runs it. If the visitor starts typing first, it gives way:
+  // its half-typed text goes and theirs takes over.
+  let introTyping = false;
+  input.addEventListener("beforeinput", () => {
+    if (!introTyping) return;
+    introTyping = false;
+    input.value = "";
+  });
+
   async function typeOut(text) {
     if (reducedMotion) return execute(text);
+    introTyping = true;
     for (const ch of text) {
+      if (!introTyping) return;
       input.value += ch;
       await sleep(60 + Math.random() * 70);
     }
     await sleep(250);
-    const line = input.value;
+    if (!introTyping) return;
+    introTyping = false;
     input.value = "";
-    return execute(line);
+    return execute(text);
   }
 
   async function start() {
@@ -559,3 +577,72 @@ export function mountShell(root, { autofocus = false, pageTitle = false, startWh
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// ---------- The red, yellow and green buttons ----------
+// Each button's symbol, name, and the animation it plays before leaving (its class in site.css,
+// and how long it runs).
+const LIGHTS = [
+  { kind: "close", glyph: "×", name: "Close", anim: "closing", ms: 240 },
+  { kind: "minimize", glyph: "−", name: "Minimize", anim: "minimizing", ms: 520 },
+  { kind: "maximize", glyph: "+", name: "Maximize", anim: "growing", ms: 420 },
+];
+const LEAVING = ["leaving", ...LIGHTS.map((l) => l.anim)];
+
+function windowButtons(root, lights) {
+  return LIGHTS.map((light) => {
+    const spec = lights[light.kind];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `light light-${light.kind}`;
+    b.dataset.glyph = light.glyph;
+    b.setAttribute("aria-label", spec?.label ?? light.name);
+    // One with nowhere to go does nothing (and site.css greys it out on hover).
+    if (!spec?.href) {
+      b.disabled = true;
+      return b;
+    }
+    b.title = spec.label ?? light.name;
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      leave(root, light, spec.href);
+    });
+    return b;
+  });
+}
+
+// Plays the button's animation, then goes to `href`.
+async function leave(root, light, href) {
+  if (root.classList.contains("leaving")) return;
+  root.classList.add("leaving");
+  if (!reducedMotion) {
+    if (light.anim === "growing") pinInPlace(root);
+    root.classList.add(light.anim);
+    if (light.anim === "growing") {
+      root.getBoundingClientRect(); // so the size change below animates from where it was
+      Object.assign(root.style, { top: "8px", left: "8px", width: "calc(100vw - 16px)", height: "calc(100dvh - 16px)" });
+    }
+    await sleep(light.ms);
+  }
+  location.href = href;
+}
+
+// Lifts the terminal out of the page at the same spot and size, leaving a gap the same height
+// so nothing below it moves.
+function pinInPlace(root) {
+  const r = root.getBoundingClientRect();
+  const gap = document.createElement("div");
+  gap.className = "term-gap";
+  gap.style.height = `${r.height}px`;
+  root.before(gap);
+  Object.assign(root.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+
+// Coming back with Back: the browser may restore the page as it was left, mid-animation.
+addEventListener("pageshow", (e) => {
+  if (!e.persisted) return;
+  for (const t of document.querySelectorAll(".term.leaving")) {
+    t.classList.remove(...LEAVING);
+    t.removeAttribute("style");
+    if (t.previousElementSibling?.classList.contains("term-gap")) t.previousElementSibling.remove();
+  }
+});

@@ -1,7 +1,7 @@
 // Fills the portfolio from content.js (the same text the terminals use), mounts the terminal,
 // and marks the top bar link for the section on screen.
 import { session, about, projects, curriculum, contact } from "./content.js";
-import { mountShell } from "./shell.js";
+import { mountShell, profileUrl } from "./shell.js";
 
 const el = (tag, props = {}, ...children) => {
   const e = Object.assign(document.createElement(tag), props);
@@ -67,7 +67,14 @@ document.getElementById("contact-links").append(
 
 // ---------- Terminal ----------
 const full = el("a", { className: "btn small", href: "aboutme/", textContent: "Full screen ↗", title: "Open the terminal on its own page" });
-mountShell(document.getElementById("terminal"), { startWhenSeen: true, extra: full });
+mountShell(document.getElementById("terminal"), {
+  startWhenSeen: true,
+  extra: full,
+  lights: {
+    close: { href: profileUrl, label: "Close: back to Ryan's GitHub" },
+    maximize: { href: "aboutme/", label: "Maximize: open the full-screen terminal" },
+  },
+});
 
 // ---------- Top bar: which section is on screen ----------
 // The one whose top has passed a line a third of the way down the window; none at the very top.

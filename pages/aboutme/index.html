@@ -18,8 +18,16 @@
   <link rel="stylesheet" href="../assets/site.css">
   <script type="module" src="../assets/theme.js"></script>
   <script type="module">
-    import { mountShell } from "../assets/shell.js";
-    mountShell(document.getElementById("terminal"), { autofocus: true, pageTitle: true, links: { portfolio: "../" } });
+    import { mountShell, profileUrl } from "../assets/shell.js";
+    mountShell(document.getElementById("terminal"), {
+      autofocus: true,
+      pageTitle: true,
+      links: { portfolio: "../" },
+      lights: {
+        close: { href: profileUrl, label: "Close: back to Ryan's GitHub" },
+        minimize: { href: "../", label: "Minimize: back to the portfolio" },
+      },
+    });
   </script>
 </head>
 <body class="full">
