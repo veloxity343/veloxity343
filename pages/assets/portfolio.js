@@ -13,24 +13,140 @@ const short = (url) => url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")
 const NOW = "Detour";
 
 // ---------- Work ----------
-document.getElementById("project-count").textContent = `${projects.length} projects`;
-document.getElementById("projects").append(
-  ...projects.map((p) =>
+// Screenshots kept behind a project's card, like papers in a folder (assets/previews/<file>.webp):
+// [file, label on the paper, description].
+const PREVIEWS = {
+  WattsLeft: [
+    ["wattsleft-icons-dark", "Dark taskbar", "WattsLeft's battery icons for controllers, mice, keyboards, headsets and other devices, on a dark taskbar"],
+    ["wattsleft-icons-light", "Light taskbar", "The same icons on a light taskbar"],
+  ],
+  Questodian: [
+    ["questodian-dm-screen", "DM screen", "Questodian's DM screen: the navigator on the left, an encounter running in the middle, a stat block on the right"],
+    ["questodian-map-editor", "Map editor", "Questodian's map editor, with a dungeon map and tokens"],
+    ["questodian-campaign", "Campaign", "Questodian's campaign prep: sessions, scenes and notes"],
+    ["questodian-characters", "Characters", "Questodian's party of characters, with hit points, AC and passive perception"],
+  ],
+  webserv: [["webserv-architecture", "Architecture", "webserv's design: one poll() loop watching the listening and client sockets"]],
+};
+
+function projectCard(p) {
+  const card = el(
+    "a",
+    { className: `card${p.name === NOW ? " mustard" : ""}`, href: p.url, target: "_blank", rel: "noopener" },
+    p.name === NOW ? el("span", { className: "eyebrow", textContent: "Building now" }) : null,
+    el("h3", { textContent: p.name }),
+    el("p", { className: "clamp", textContent: p.about.replace(/^In progress\. /, "") }),
     el(
-      "a",
-      { className: `card${p.name === NOW ? " mustard" : ""}`, href: p.url, target: "_blank", rel: "noopener" },
-      p.name === NOW ? el("span", { className: "eyebrow", textContent: "Building now" }) : null,
-      el("h3", { textContent: p.name }),
-      el("p", { className: "clamp", textContent: p.about.replace(/^In progress\. /, "") }),
-      el(
-        "div",
-        { className: "card-meta" },
-        ...p.stack.split(/,\s*/).map((s) => el("span", { className: "tag", textContent: s })),
-        el("span", { className: "repo", textContent: "repo ↗" }),
-      ),
+      "div",
+      { className: "card-meta" },
+      ...p.stack.split(/,\s*/).map((s) => el("span", { className: "tag", textContent: s })),
+      el("span", { className: "repo", textContent: "repo ↗" }),
     ),
-  ),
-);
+  );
+  const previews = PREVIEWS[p.name];
+  if (!previews) return card;
+  // Hovering the card fans its papers out above it; each comes out to full size when clicked.
+  const papers = previews.map(([file, label, about], i) => {
+    const offset = i - (previews.length - 1) / 2;
+    const paper = el(
+      "button",
+      { type: "button", className: "paper", title: `${label}: click to take it out` },
+      el("span", { className: "paper-label", textContent: label }),
+      el("img", { src: `assets/previews/${file}.webp`, alt: about, loading: "lazy", decoding: "async" }),
+    );
+    paper.style.cssText = `--x:${offset * 20}px;--r:${offset * 2.5}deg`;
+    paper.addEventListener("click", () => takeOut(paper));
+    return paper;
+  });
+  return el("div", { className: "folder" }, card, el("div", { className: "papers" }, ...papers));
+}
+
+document.getElementById("project-count").textContent = `${projects.length} projects`;
+const projectList = document.getElementById("projects");
+projectList.append(...projects.map(projectCard));
+
+// A paper taken out of its folder: it grows from where it was to the middle of the screen, over
+// everything, until the visitor clicks outside it (or presses Escape); then it shrinks back into
+// its folder.
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const touch = () => matchMedia("(hover: none)").matches;
+const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const viewerImg = el("img");
+const viewerCaption = el("figcaption");
+const viewerFigure = el("figure", {}, viewerImg, viewerCaption);
+const viewer = el("dialog", { className: "viewer", ariaLabel: "Screenshot" }, viewerFigure);
+document.body.append(viewer);
+let outPaper = null;
+
+// The transform that puts the figure (at `to`) over the paper (at `from`): same centre, same width.
+function over(from, to) {
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  return `translate(${dx}px, ${dy}px) scale(${from.width / to.width})`;
+}
+
+async function takeOut(paper) {
+  if (outPaper) return;
+  outPaper = paper;
+  const img = paper.querySelector("img");
+  const from = paper.getBoundingClientRect();
+  viewerImg.src = img.currentSrc || img.src;
+  viewerImg.alt = img.alt;
+  viewerCaption.replaceChildren(el("span", { textContent: img.alt }), el("span", { className: "hint", textContent: `${touch() ? "tap" : "click"} outside to put it back` }));
+  await viewerImg.decode().catch(() => {});
+  viewer.showModal();
+  paper.classList.add("out");
+  if (reducedMotion) return;
+  const to = viewerFigure.getBoundingClientRect();
+  viewerFigure.animate([{ transform: over(from, to), opacity: 0.6 }, { transform: "none", opacity: 1 }], { duration: 450, easing: EASE });
+  viewer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: "::backdrop" });
+}
+
+async function putBack() {
+  const paper = outPaper;
+  if (!paper || viewer.classList.contains("closing")) return;
+  viewer.classList.add("closing");
+  if (!reducedMotion) {
+    const to = viewerFigure.getBoundingClientRect();
+    const home = over(paper.getBoundingClientRect(), to);
+    viewer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, pseudoElement: "::backdrop", fill: "forwards" });
+    // It fades out as it reaches the folder, as if slipping back behind the card.
+    await viewerFigure.animate(
+      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: home, opacity: 0 }],
+      { duration: 380, easing: EASE, fill: "forwards" },
+    ).finished;
+  }
+  viewer.close();
+  for (const a of viewer.getAnimations({ subtree: true })) a.cancel(); // drop the held last frames
+  viewer.classList.remove("closing");
+  paper.classList.remove("out");
+  outPaper = null;
+}
+
+// The dialog fills the screen; a click on it that isn't on the picture is outside.
+viewer.addEventListener("click", (e) => {
+  if (!viewerFigure.contains(e.target)) putBack();
+});
+viewer.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  putBack();
+});
+
+// On a touch screen there's no hovering, so a first tap on a card with papers fans them out the
+// way hovering would, and a second tap follows it to the repo. A tap on a paper of an open card
+// takes the paper out; a tap anywhere else closes the card. A card without papers just goes to
+// its repo.
+document.addEventListener("click", (e) => {
+  if (!touch() || viewer.open) return;
+  const item = e.target.closest("#projects > .folder");
+  const current = projectList.querySelector(":scope > .open");
+  if (current && current !== item) current.classList.remove("open");
+  if (!item || item.classList.contains("open")) return; // a second tap goes ahead
+  if (e.target.closest(".paper")) return;
+  e.preventDefault();
+  item.classList.add("open");
+});
+
 document.getElementById("curriculum").append(
   ...curriculum.map((p) =>
     el(
