@@ -14,6 +14,18 @@ if (!calm.matches) {
 
   // ---------- Coming on screen ----------
   // A group's members come in one after another.
+  // The hero's lines come in once the heading font is in, so the name never shows in a stand-in
+  // font of another width first.
+  const intro = [...document.querySelectorAll(".hero-text > *")];
+  intro.forEach((node, i) => {
+    node.classList.add("reveal");
+    node.style.setProperty("--i", i);
+  });
+  document.fonts.load('800 1em "Archivo Display"').finally(() => {
+    requestAnimationFrame(() => intro.forEach((node) => node.classList.add("in")));
+  });
+  setTimeout(() => intro.forEach((node) => node.classList.add("in")), 2500); // the font is slow: show it anyway
+
   const groups = [
     [".page-head", null],
     ["#about .panel", null],
@@ -85,9 +97,13 @@ if (!calm.matches) {
   }
 
   // A card reached by Tab is slid into view.
+  // Only for the keyboard: a click focuses what it clicks too (a preview, or one handed back focus
+  // as it's put away), and that's already on screen.
   track.addEventListener("focusin", (e) => {
-    if (!distance) return;
+    if (!distance || !e.target.matches(":focus-visible") || document.querySelector("dialog[open]")) return;
     const item = items.find((i) => i.contains(e.target));
+    const r = item.getBoundingClientRect();
+    if (r.left >= 0 && r.right <= innerWidth) return; // on screen already
     const offset = item.offsetLeft + item.offsetWidth / 2 - stage.clientWidth / 2;
     const pin = parseFloat(getComputedStyle(stage).top) || 0;
     const top = rail.getBoundingClientRect().top + scrollY - pin + clamp(offset, 0, distance);

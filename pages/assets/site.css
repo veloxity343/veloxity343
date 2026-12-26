@@ -10,11 +10,13 @@
   font-stretch: 62% 125%;
   src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");
 }
-/* Headings: the same file, held to a narrower width. */
+/* Headings: the same file, held to a narrower width. Held back (briefly) rather than swapped in:
+   a stand-in font is far wider, so the big name would first spill into the terminal beside it,
+   or show huge on a phone, and then shrink. */
 @font-face {
   font-family: "Archivo Display";
   font-style: normal;
-  font-display: swap;
+  font-display: block;
   font-weight: 100 900;
   font-stretch: 82%;
   src: url(fonts/archivo-latin-wdth-normal.woff2) format("woff2");
