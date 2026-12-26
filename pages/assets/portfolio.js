@@ -78,13 +78,33 @@ document.body.append(viewer);
 let outPaper = null;
 
 // The transform that puts the figure (at `to`) over the paper (at `from`): same centre, same width.
-function over(paper, to) {
-  const from = paper.getBoundingClientRect(); // around it, tilted: its centre is still its centre
-  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  const tilt = getComputedStyle(paper).getPropertyValue("--r") || "0deg";
-  return `translate(${dx}px, ${dy}px) rotate(${tilt}) scale(${paper.offsetWidth / to.width})`;
+// The keyframe that lays the figure over its paper. A paper shows its screenshot cropped to its
+// own shape (from the top left), so the figure is cropped the same way, from the right or the
+// bottom, and that part is fitted to the paper: tilt, size and all. Otherwise a screenshot of a
+// different shape from the paper lands as a strip in the middle of it.
+function over(paper) {
+  // Where the figure sits when still, whatever it's in the middle of doing.
+  const box = viewer.getBoundingClientRect();
+  const fig = { left: box.left + viewerFigure.offsetLeft, top: box.top + viewerFigure.offsetTop };
+  const [fw, fh] = [viewerFigure.offsetWidth, viewerFigure.offsetHeight];
+  const [pw, ph] = [paper.offsetWidth, paper.offsetHeight];
+  const wide = fw / fh > pw / ph;
+  const [w, h] = wide ? [(fh * pw) / ph, fh] : [fw, (fw * ph) / pw];
+  const scale = pw / w;
+  const tilt = parseFloat(getComputedStyle(paper).getPropertyValue("--r")) || 0;
+  // Where the kept part's centre ends up, measured from the figure's, once scaled and tilted.
+  const [ox, oy] = [(scale * (w - fw)) / 2, (scale * (h - fh)) / 2];
+  const a = (tilt * Math.PI) / 180;
+  const [rx, ry] = [ox * Math.cos(a) - oy * Math.sin(a), ox * Math.sin(a) + oy * Math.cos(a)];
+  const at = paper.getBoundingClientRect(); // around it, tilted: its centre is still its centre
+  const dx = at.left + at.width / 2 - (fig.left + fw / 2) - rx;
+  const dy = at.top + at.height / 2 - (fig.top + fh / 2) - ry;
+  return {
+    transform: `translate(${dx}px, ${dy}px) rotate(${tilt}deg) scale(${scale})`,
+    clipPath: `inset(0 ${fw - w}px ${fh - h}px 0 round ${8 / scale}px)`,
+  };
 }
+const whole = { transform: "none", clipPath: "inset(0 0 0 0 round 12px)" };
 
 // Where a paper is when pulled all the way out of its folder: straight up from where it is now,
 // until its bottom clears the top of the card in front of it.
@@ -117,8 +137,7 @@ async function takeOut(paper) {
   viewer.showModal();
   if (!reducedMotion) {
     // From the paper, tilt and all, straightening as it comes.
-    const start = over(paper, viewerFigure.getBoundingClientRect());
-    viewerFigure.animate([{ transform: start }, { transform: "none" }], { duration: 720, easing: SLOWING_DOWN });
+    viewerFigure.animate([over(paper), whole], { duration: 720, easing: SLOWING_DOWN });
     viewer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, pseudoElement: "::backdrop" });
   }
   paper.classList.add("out");
@@ -134,13 +153,14 @@ async function putBack() {
     const out = pulledOut(paper);
     const lift = paper.animate([{ transform: out }], { duration: 1, fill: "forwards" });
     lift.finish();
-    const home = over(paper, viewerFigure.getBoundingClientRect());
-    paper.classList.remove("out"); // waiting above the folder, under the dimming, to take over
+    // From wherever it is: it may still be on its way out.
+    const style = getComputedStyle(viewerFigure);
+    const now = { transform: style.transform, clipPath: style.clipPath === "none" ? whole.clipPath : style.clipPath };
+    for (const a of viewer.getAnimations({ subtree: true })) a.cancel();
     viewer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, pseudoElement: "::backdrop", fill: "forwards" });
-    await viewerFigure.animate(
-      [{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.85 }, { transform: home, opacity: 0 }],
-      { duration: 420, easing: SPEEDING_UP, fill: "forwards" },
-    ).finished;
+    await viewerFigure.animate([now, over(paper)], { duration: 420, easing: SPEEDING_UP, fill: "forwards" }).finished;
+    // It has landed exactly on its paper: hand over to it, out of sight.
+    paper.classList.remove("out");
     lift.cancel();
     paper.animate([{ transform: out, offset: 0 }], { duration: 360, easing: SLOWING_DOWN });
   }
